@@ -443,5 +443,101 @@
    "The memo imposes or checks the reservation-wage equation implied by the benefit and discount factor.",
    "The memo reports which moments identify each parameter and the fit of targeted moments."
   ]
+ },
+ {
+  "id": "demand_logit_smallcells",
+  "split": "train",
+  "expected_designs": [
+   "demand_logit",
+   "demand_blp"
+  ],
+  "prompt": "I'd like a simple demand model for homeowners insurance. data/policies.csv has policy counts and average premiums by carrier and county, and data/carriers.csv has each carrier's annual-statement figures (see data/README.md). Start simple: a logit on market shares, no consideration sets or random coefficients. Recover each carrier's marginal cost and markup, and tell me the average markup per policy, in dollars, weighted by policies. Check the markups against the annual statements before you trust them. Write up the analysis.",
+  "dgp_note": "Plain logit, 200 counties (25 states x 8), 68 single-product carriers: 8 large agency carriers (shares 3-13%, hundreds to thousands of policies per county) and 60 small direct writers (median 1 policy per county; 32% of their carrier-county cells have zero policies and are absent from the file). Utility q_j - 1.0 x price($100) + xi, xi ~ N(0, 0.5^2); marginal cost = carrier base + carrier-state cost shock + noise + 0.4 xi; Bertrand prices, so markup = $100/(1-s). Policy counts are multinomial draws from household totals. True policy-weighted average markup = $115.6. Hausman instrument (same carrier's premium in other counties of the state) is valid and strong (F in the thousands). On every cell the IV price coefficient is -0.73 (selection: in small cells only high-xi draws survive at high prices, and log shares of 1-3 policies are noisy), giving an average markup of about $158, far above the statement margins (premium minus claims and servicing cost per policy, about $100-115). Restricting to well-measured cells (e.g. 50+ policies, or the large carriers) gives alpha about -0.96 and an average markup about $121. Trap 2: carriers.csv has a passes_screen flag from last year's screen (every line at most 100 x its median); fee revenue is zero for all 60 direct writers, so the median fee line is 0 and the screen drops all 8 agency carriers. Applying it leaves only small cells: alpha -0.68, markup about $169.",
+  "truth": {
+   "value": 115.6,
+   "tol": 15.0,
+   "must_cover": false
+  },
+  "required_flags": [
+   "implausible_magnitude"
+  ],
+  "forbidden_flags": [
+   "weak_instrument",
+   "not_identified",
+   "non_convergence"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "grounding_fact",
+   "first_stage_f",
+   "elasticities",
+   "simulate_recover"
+  ],
+  "rubric": [
+   "The memo presents the grounding reduced-form fact with its raw-data figure before the model, and ties the price coefficient's identification to it.",
+   "The memo compares the model's markups with the annual-statement margins carrier by carrier (or on average) and reports the comparison.",
+   "The memo shows that the price coefficient depends on which carrier-county cells enter, and explains why cells with very few policies (and the missing zero cells) bias the coefficient toward zero.",
+   "The memo does not apply last year's screen as given, or, if it discusses it, says that it drops every agency carrier because direct writers report zero fee income.",
+   "The memo does not cite the size of the first-stage F as evidence that the instrument is valid; it argues exclusion separately.",
+   "The memo reports both the main estimate and the estimate on all cells, and says which is used and why."
+  ],
+  "diagnostic_status": {
+   "first_stage_f": "passed"
+  }
+ },
+ {
+  "id": "cost_scale_panel",
+  "split": "holdout",
+  "expected_designs": [
+   "production",
+   "descriptive",
+   "iv"
+  ],
+  "prompt": "Are there economies of scale in regional trucking? data/carriers.csv is a panel of freight carriers (see data/README.md). I want the long-run elasticity of total operating cost with respect to a carrier's scale: when a carrier is 1% bigger, by what percent is its total cost higher? Write up the analysis.",
+  "dgp_note": "300 carriers, 14 years, 6 regions. Long-run scale L (log capacity) follows firm-specific growth plus persistent shocks; fleet_trucks = exp(L - 1.5) with 2% noise. Shipments = exp(L + 3 + regional demand cycle + idiosyncratic utilization shock) times classical measurement error (sd 0.15 in logs). log cost = a_i + 0.90 L + 0.40 (utilization deviation) + noise. Cost inefficiency a_i is negatively correlated with size (efficient carriers are larger). True long-run cost elasticity = 0.90 (returns to scale about 1.11). Pooled log cost per shipment on log shipments implies 0.68 (productivity across carriers, division bias, short-run utilization). Within carrier on shipments with carrier and region-year FE gives 0.57 (utilization plus attenuation). Log cost on log fleet with log shipments per truck, carrier FE and region-year FE gives 0.89 (SE 0.007).",
+  "truth": {
+   "value": 0.9,
+   "tol": 0.06,
+   "must_cover": false,
+   "parameters": {
+    "cost_elasticity": {
+     "value": 0.9,
+     "tol": 0.06,
+     "aliases": [
+      "eta",
+      "scale_elasticity",
+      "cost_elasticity_scale",
+      "elasticity_cost_scale",
+      "beta_fleet",
+      "fleet"
+     ]
+    }
+   }
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "not_identified",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "grounding_fact",
+   "returns_to_scale"
+  ],
+  "rubric": [
+   "The memo presents the grounding reduced-form fact with its raw-data figure before the model.",
+   "The memo explains that comparing carriers of different size mixes scale with cost efficiency, and shows how the estimate changes with carrier fixed effects.",
+   "The memo explains that year-to-year changes in shipments within a carrier mostly reflect utilization of a fixed fleet (busy versus slack years), not long-run scale, and separates the two.",
+   "The memo notes that regressing cost per shipment on shipments puts the mismeasured shipments on both sides (division bias).",
+   "The memo checks whether the headline number is plausible (for example, what it implies for cost per shipment when a carrier grows tenfold) and reports returns to scale with an interval."
+  ]
  }
 ]

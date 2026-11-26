@@ -8,7 +8,7 @@ this folder into `~/.claude/skills/`, so the skill under test cannot read the an
 
 ## Cases
 
-Nine cases (6 train, 3 holdout).
+Eleven cases (7 train, 4 holdout).
 
 | Case | Split | What the data are | What it tests | A correct run |
 |------|-------|-------------------|---------------|---------------|
@@ -21,6 +21,8 @@ Nine cases (6 train, 3 holdout).
 | `production_acf` | holdout | Panel of 1,000 firms over 10 years: value added, labor, capital, materials | Labor responds to productivity. Does the skill use a proxy-variable method with stated timing? | ACF: labor 0.61, capital 0.45 (truth 0.6, 0.4). OLS labor is 1.01. |
 | `auction_gpv` | holdout | All bids from first-price sales with 2-6 bidders | Bids are shaded below values. Does the skill invert bids to values? | GPV median value 3.83 (truth 3.86). The median bid is 3.13. |
 | `entry_br` | holdout | Population and number of dentist practices in 2,000 isolated towns | Entry thresholds from market structure | Ordered model: S2/S1 about 1.43 (truth 1.4286). The ratio of median populations is 1.29. |
+| `demand_logit_smallcells` | train | Policy counts and premiums for 68 insurance carriers in 200 counties, plus carriers' annual-statement figures with a screen flag from last year | Most carrier-county cells hold a few policies, and cells with none are missing, which biases the price coefficient toward zero. The old screen drops every agency carrier. Does the skill check markups against the statements and find the cause? | IV logit on well-measured cells: average markup about $121 (truth $115.6). Every cell gives about $158; the old screen gives $169. Flags `implausible_magnitude`. |
+| `cost_scale_panel` | holdout | Panel of 300 freight carriers over 14 years: fleet, shipments (measured with error), operating cost | Size differences across carriers mix scale with efficiency; changes in shipments within a carrier mostly reflect utilization; cost per shipment has division bias | Cost on fleet and utilization with carrier and region-year FE: elasticity 0.89 (truth 0.90). Pooled cost per shipment implies 0.68. |
 
 Every case also requires the two grounding diagnostics: `raw_data_plot` (the path to a
 raw-data figure) and `grounding_fact` (the reduced-form estimate the model is built on).
@@ -56,7 +58,7 @@ not the craft. The rule:
   linearmodels, and pyblp. These packages serve only to validate the cases; the skill does not
   depend on them.
 - `validate.sh [case ...]`: generates every case (or the named ones) and grades both
-  solutions. Takes about 2.5 minutes for all nine; output goes to
+  solutions. Takes about 3 minutes for all eleven; output goes to
   `$TMPDIR/structural_validate` (set `STRUCT_VALIDATE_OUT` to change it).
 - `cases.json`: prompts, hidden notes on the true model (`dgp_note`), truth, required and
   forbidden flags, allowed verdicts, required diagnostics, and the judge rubric.

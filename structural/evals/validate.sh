@@ -24,7 +24,7 @@ f=[k for k,v in g.get('checks',{}).items() if not v]; print(g['score'], ','.join
 }
 
 printf '%-20s %-8s %-6s %s\n' case solution score failed_checks
-CASES=("$@"); [[ ${#CASES[@]} -gt 0 ]] || CASES=(demand_logit_endog ddc_rust ddc_beta blp_rc merger_logit production_acf auction_gpv entry_br smm_search)
+CASES=("$@"); [[ ${#CASES[@]} -gt 0 ]] || CASES=(demand_logit_endog ddc_rust ddc_beta blp_rc merger_logit production_acf auction_gpv entry_br smm_search demand_logit_smallcells cost_scale_panel)
 for case in "${CASES[@]}"; do
   "${PY[@]}" "$HERE/generate.py" "$case" "$OUT/$case/data"
   case "$case" in

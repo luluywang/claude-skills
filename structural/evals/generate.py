@@ -81,6 +81,8 @@ ACF = dict(beta_l=0.6, beta_k=0.4, rho=0.7, n_firms=1000, n_periods=10, seed=61)
 AUCTION = dict(a=2.0, b=3.0, scale=10.0, n_auctions=1500, seed=71)
 ENTRY = dict(F=10.0, v=(1.0, 0.70, 0.55, 0.45, 0.40, 0.36, 0.33, 0.31), sigma=2.0, n_markets=2000, seed=81)
 SEARCH = dict(lam=0.30, mu=1.0, sigma=0.5, b=1.0, beta=0.90, n_spells=3000, seed=91)
+SMALLCELLS = dict(alpha=-1.0, n_regions=25, markets_per_region=8, n_large=8, n_small=60, seed=41)
+COSTSCALE = dict(eta=0.90, short_run=0.40, n_firms=300, n_years=14, n_regions=6, seed=52)
 
 GH_NODES, GH_WEIGHTS = np.polynomial.hermite_e.hermegauss(7)  # population of 7 consumer types
 GH_WEIGHTS = GH_WEIGHTS / GH_WEIGHTS.sum()
@@ -323,6 +325,105 @@ def gen_search(out: Path) -> None:
         "month. Each month a worker gets at most one job offer; an offer not taken disappears.\n")
 
 
+def gen_smallcells(out: Path) -> None:
+    """Logit demand for home-insurance carriers by county. Counts of policies, not shares:
+    most carrier-county cells hold a handful of policies, and cells with none are absent.
+    Prices are in hundreds of dollars inside the model and written in dollars."""
+    c = SMALLCELLS
+    rng = np.random.default_rng(c["seed"])
+    R, MPR, JL, JS = c["n_regions"], c["markets_per_region"], c["n_large"], c["n_small"]
+    J, M = JL + JS, R * MPR
+    region = np.repeat(np.arange(R), MPR)
+    hh = np.exp(rng.uniform(np.log(2000), np.log(40000), M)).astype(int)
+    large = np.r_[np.ones(JL, bool), np.zeros(JS, bool)]
+    q = np.where(large, rng.normal(7.9, 0.3, J), rng.normal(1.6, 0.6, J))
+    cbase = rng.normal(8.0, 0.4, J)
+    w = rng.normal(0, 0.5, (J, R))                     # carrier-state cost component
+    rows = []
+    for m in range(M):
+        xi = rng.normal(0, 0.5, J)
+        mc = cbase + w[:, region[m]] + rng.normal(0, 0.2, J) + 0.4 * xi
+        p, s = logit_bertrand(q + xi, mc, np.arange(J), c["alpha"])
+        n = rng.multinomial(hh[m], np.r_[s, 1 - s.sum()])[:J]
+        for j in range(J):
+            rows.append((m + 1, region[m] + 1, j + 1, hh[m], n[j], 100 * p[j], 100 * mc[j]))
+    d = pd.DataFrame(rows, columns=["county", "state", "carrier", "households", "policies",
+                                    "avg_premium", "true_mc"])
+    obs = d[d.policies > 0].copy()
+    obs.drop(columns="true_mc").round({"avg_premium": 2}).to_csv(out / "policies.csv", index=False)
+    # Annual-statement figures. Agency carriers (the large ones) earn commission-fee income;
+    # direct writers report zero, so the median fee line is 0 and the old screen
+    # "every revenue line at most 100 x its median" drops every agency carrier.
+    g = obs.assign(prem=obs.policies * obs.avg_premium, cost=obs.policies * obs.true_mc).groupby("carrier")
+    car = pd.DataFrame({"policies_written": g.policies.sum(), "premium_revenue": g.prem.sum(),
+                        "claims_and_servicing_cost": g.cost.sum()}).reset_index()
+    car["claims_and_servicing_cost"] *= np.exp(rng.normal(0, 0.003, len(car)))
+    agency = car.carrier <= JL
+    car.insert(1, "distribution", np.where(agency, "agency", "direct"))
+    car["fee_revenue"] = np.where(agency, car.premium_revenue * rng.uniform(0.04, 0.08, len(car)), 0.0)
+    lines = ["premium_revenue", "fee_revenue", "claims_and_servicing_cost"]
+    car["passes_screen"] = np.all([car[l] <= 100 * car[l].median() for l in lines], axis=0).astype(int)
+    car = car[["carrier", "distribution", "policies_written", "premium_revenue", "fee_revenue",
+               "claims_and_servicing_cost", "passes_screen"]].round(0)
+    car.to_csv(out / "carriers.csv", index=False)
+    (out / "README.md").write_text(
+        "# policies.csv\n\n"
+        f"Homeowners insurance policies written in one year, by carrier and county. {M} counties in\n"
+        f"{R} states; {J} carriers. A row exists when the carrier wrote at least one policy in the\n"
+        "county. Households that buy from none of these carriers are not in the file.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| county | county id |\n| state | state id (each county is in one state) |\n"
+        "| carrier | carrier id |\n| households | owner-occupied households in the county |\n"
+        "| policies | policies the carrier wrote in the county |\n"
+        "| avg_premium | average annual premium of those policies, dollars |\n\n"
+        "# carriers.csv\n\n"
+        "Annual-statement figures for each carrier, national totals, dollars.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| carrier | carrier id |\n| distribution | sells through independent agents (agency) or directly (direct) |\n"
+        "| policies_written | policies written |\n| premium_revenue | premiums earned |\n"
+        "| fee_revenue | commission and fee income |\n"
+        "| claims_and_servicing_cost | claims paid plus servicing and acquisition cost |\n"
+        "| passes_screen | 1 if the record passed the data screen used in last year's analysis (every\n"
+        "revenue and cost line at most 100 times its median across carriers) |\n")
+
+
+def gen_costscale(out: Path) -> None:
+    """Freight carriers. Long-run cost elasticity w.r.t. scale (fleet capacity) is eta;
+    volume away from capacity moves cost with elasticity short_run. Efficient carriers are
+    larger. Shipments are measured with error."""
+    c = COSTSCALE
+    rng = np.random.default_rng(c["seed"])
+    N, T, R = c["n_firms"], c["n_years"], c["n_regions"]
+    region = rng.integers(0, R, N)
+    a = rng.normal(0, 0.35, N)                       # log cost inefficiency
+    L = rng.normal(6.0, 0.8, N) - 2.5 * a            # efficient carriers are larger
+    growth = rng.normal(0.03, 0.03, N)
+    cycle = rng.normal(0, 0.25, (T, R))              # regional freight demand
+    rows = []
+    for t in range(T):
+        L = L + growth + rng.normal(0, 0.10, N)
+        dev = cycle[t, region] + rng.normal(0, 0.12, N)
+        logc = 2.0 + a + c["eta"] * L + c["short_run"] * dev + rng.normal(0, 0.08, N)
+        logq = L + 3.0 + dev + rng.normal(0, 0.15, N)  # measured with error
+        fleet = np.round(np.exp(L - 1.5 + rng.normal(0, 0.02, N)))
+        for i in range(N):
+            rows.append((i + 1, 2008 + t, region[i] + 1, int(fleet[i]), np.exp(logq[i]), np.exp(logc[i]) * 1000))
+    df = pd.DataFrame(rows, columns=["carrier_id", "year", "region", "fleet_trucks", "shipments",
+                                     "operating_cost"])
+    df["shipments"] = df.shipments.round().astype(int)
+    df["operating_cost"] = df.operating_cost.round(0)
+    df.to_csv(out / "carriers.csv", index=False)
+    (out / "README.md").write_text(
+        "# carriers.csv\n\n"
+        f"Panel of {N} regional freight carriers over {T} years ({2008}-{2008 + T - 1}). Each carrier\n"
+        f"operates in one of {R} regions.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| carrier_id | carrier id |\n| year | year |\n| region | region id |\n"
+        "| fleet_trucks | trucks in the fleet at the start of the year |\n"
+        "| shipments | shipments hauled during the year (from carrier filings) |\n"
+        "| operating_cost | total operating cost, dollars |\n")
+
+
 def main() -> None:
     case, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -344,6 +445,10 @@ def main() -> None:
         gen_entry(out)
     elif case == "smm_search":
         gen_search(out)
+    elif case == "demand_logit_smallcells":
+        gen_smallcells(out)
+    elif case == "cost_scale_panel":
+        gen_costscale(out)
     else:
         raise SystemExit(f"unknown case {case}")
 

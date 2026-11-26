@@ -25,3 +25,8 @@
 - 2026-11-25: Setting up the regmonkey skill, `rdrobust`, `rddensity`, `ivmodel` and `HonestDiD` had no conda-forge R builds, so they came from CRAN inside `work`. HonestDiD's CRAN install failed until `r-cvxr r-rglpk r-highs r-clarabel` came from conda-forge first.
 - 2026-11-25: An eval watcher used `n=$(grep -c PAT file || echo 0)`. With no match, `grep -c` prints 0 AND exits 1, so n became "0
 0" and every integer test failed silently for 30 min. Count with `grep PAT file | wc -l` instead.
+
+- 2026-11-26: Searching Asana for RA tasks, `search_tasks` failed with "payment_required" (non-premium workspace). Use `get_tasks` per project plus `get_task_stories` with `task_ids` instead.
+
+- 2026-11-26: Asana get_task_stories with ~50 task_ids silently caps each thread at 10 comments ("up to 10 each" in the summary line), whatever `limit` says. Batches of about 8 tasks with limit 100 returned full threads; check the summary line before trusting a batch.
+- 2026-11-26: A stray `cat > file` with no input inside a chained shell command waited on stdin until the 120 s timeout. Write helper scripts with the Write tool, not chained heredocs.

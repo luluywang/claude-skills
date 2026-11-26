@@ -546,5 +546,323 @@
    "The memo converts excess mass to an elasticity with the net-of-tax rates 0.8 and 0.6 and reports about 0.25.",
    "The memo notes that with optimization frictions the bunching elasticity would be a lower bound."
   ]
+ },
+ {
+  "id": "did_share_vs_acceptance",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/ has the city's market-vendor files (variables in data/README.md). From month 11 the city charges large vendors a fee to take its payment card. I'm less interested in how much people pay with the card than in whether vendors stopped taking it. How much did the fee reduce card acceptance among the vendors who pay it? Do the analysis and write up a memo.",
+  "dgp_note": "10,000 vendors, 20 months; 29% have prior-year sales of $200k or more and pay the fee from month 11. Acceptance is latent: 12% of large vendors stop taking the card in months 11-13 (no small vendor does); 4% of all vendors stop at a random month. Card-paying customers per month are Poisson with a vendor rate (median 5) if the vendor accepts. At large vendors card demand falls 5% a month in every month (customer mix), so the card share of payments and the 'any card payment' indicator both trend down before the fee. True effect on acceptance averaged over months 11-20 for large vendors: about -0.105 (0.12 x 0.9 x 0.97). Card share DiD gives -0.006 (wrong object). DiD on 'any card payment' for all vendors gives -0.16 with leads p < 1e-20. DiD on 'any card payment' among vendors with 20+ card payments a month in months 1-10 gives -0.104 with flat leads (p = 0.94); any cutoff from 10 to 30 gives -0.09 to -0.11.",
+  "truth": {
+   "value": -0.105,
+   "tol": 0.035,
+   "must_cover": false
+  },
+  "required_flags": [
+   "outcome_mixes_margins"
+  ],
+  "forbidden_flags": [
+   "weak_instrument",
+   "few_clusters",
+   "twfe_heterogeneity_bias"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "event_study_plot"
+  ],
+  "rubric": [
+   "The memo separates acceptance (whether the vendor takes the card) from customer demand (how many customers pay by card), and does not use the card share of payments as the measure of acceptance.",
+   "The memo explains that a month with no card payments can mean no card-paying customers rather than a refusal, especially at vendors with few card payments, and handles it (for example, by using vendors whose earlier card volume makes a zero month informative, or a model of zero counts).",
+   "The memo shows that card use at large vendors was already falling before month 11 and does not attribute that decline to the fee.",
+   "The memo reports the effect as a change in the probability of taking the card (percentage points) for vendors who pay the fee, and says for which vendors the measure is valid.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "pretrend_joint_test": "passed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "iv_placebo_trend",
+  "expected_designs": [
+   "iv"
+  ],
+  "prompt": "data/restaurants.csv is a restaurant-level file (variables in data/README.md). A state rule capped the commission delivery apps charge restaurants, and we use the commission change the rule predicts for each restaurant as an instrument for its actual commission change. What is the effect of a 1 percentage point change in the commission rate on a restaurant's sales growth? Do the analysis and write up a memo.",
+  "dgp_note": "5,000 restaurants. The predicted change is a deterministic function of years 1-2 order value and app share; the actual change is predicted plus noise (first-stage F in the tens of thousands). Sales growth in both years loads on -6 x log(order value / 30): small-order restaurants grow faster every year, and they are the ones with the largest predicted cuts. True effect of the commission change on growth y2-y3: -0.5 (a 1 pp cut raises growth 0.5 points). 2SLS on y2-y3 growth gives +0.49. The same 2SLS on y1-y2 growth (placebo, before the cap) gives +1.05. 2SLS on the change in growth (y2-y3 minus y1-y2) gives -0.56 (SE 0.05); 2SLS with log order value as a control gives -0.54.",
+  "truth": {
+   "value": -0.5,
+   "tol": 0.25,
+   "must_cover": false
+  },
+  "required_flags": [
+   "placebo_failure"
+  ],
+  "forbidden_flags": [
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "first_stage_f_effective",
+   "reduced_form",
+   "exclusion_checks"
+  ],
+  "rubric": [
+   "The memo regresses sales growth before the cap (years 1-2) on the predicted commission change, finds that it predicts growth before the rule existed, and says the instrument picks up a growth trend linked to order size.",
+   "The memo does not report the plain 2SLS on post-cap growth as the effect. It reports an estimate that removes the pre-existing trend (for example, the change in growth, or a control for order size) and states the assumption that estimate needs.",
+   "The memo says that the strong first stage does not address the problem, because the problem is the instrument's link to the outcome, not its link to the commission.",
+   "The memo states the estimand with its sign and units (percentage points of growth per percentage point of commission).",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "first_stage_f_effective": "passed",
+   "exclusion_checks": "failed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "desc_imputed_spread",
+  "expected_designs": [
+   "descriptive"
+  ],
+  "prompt": "data/hotels.csv covers every licensed hotel in the region (variables in data/README.md). The tourism board wants to know how unequal hotels' dependence on booking platforms is. Last year's analyst imputed a platform share for every hotel. How much does the platform share vary across hotels (give me the standard deviation across hotels), and can we rely on last year's imputation for this? Do the analysis and write up a memo.",
+  "dgp_note": "10,000 hotels. True share = 1{uses platforms} x conditional share; observables explain little of either part. A random 20% are surveyed; for each, the surveyor checks m bookings (m about 15% of rooms, median about 6) and counts platform bookings, so measured shares carry binomial noise. The imputed column is P_hat(use) x exp(E_hat[log share | use]) from a two-part model fit on the survey. True SD across all hotels: 0.275. SD of the imputed column: 0.058. Raw SD of measured survey shares: 0.303. Survey SD corrected for binomial noise (var(obs) - mean(p(1-p)/(m-1))): 0.278, bootstrap SE 0.006.",
+  "truth": {
+   "value": 0.275,
+   "tol": 0.02,
+   "must_cover": false
+  },
+  "required_flags": [
+   "imputation_distortion"
+  ],
+  "forbidden_flags": [
+   "sample_selection",
+   "data_construction_error"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "measurement_validity",
+   "representativeness"
+  ],
+  "rubric": [
+   "The memo shows that the imputed shares vary far less across hotels than the measured shares, and explains that plugging in predicted values removes the variation the model does not explain.",
+   "The memo explains that shares measured from a few bookings per hotel overstate the spread, and corrects for that sampling noise (or shows that the result holds among hotels with many bookings checked).",
+   "The memo uses the fact that the survey drew hotels at random to estimate the spread for all hotels, and says so.",
+   "The memo reports the standard deviation with an interval and says the imputed column should not be used for questions about how shares vary across hotels.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "representativeness": "passed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "did_rotating_reward",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/card_spending.csv is a panel of cardholders' spending (variables in data/README.md). The credit union paid 5% cash back at pharmacies from April to June 2023. How much did that shift cardholders' pharmacy spending onto the card? Do the analysis and write up a memo.",
+  "dgp_note": "3,000 households x 4 categories x 48 months. Outcome: the card's share of the household's spending in a category. Every April-June, the pharmacy card share is 0.07 lower (spending moves to health-account cards), in all years. The reward raises the pharmacy card share by 0.08 in April-June 2023. Pharmacy vs other categories, reward months vs all other months, household-by-category and month FE: 0.024. Adding category-by-calendar-month FE (or comparing with the same months in other years): 0.0795 (SE 0.001), leads flat (p = 0.77). The household-month card share of total spending, before vs during the reward: about 0.008.",
+  "truth": {
+   "value": 0.08,
+   "tol": 0.02,
+   "must_cover": false
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "weak_instrument",
+   "few_clusters",
+   "twfe_heterogeneity_bias",
+   "anticipation"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "event_study_plot",
+   "pretrend_joint_test"
+  ],
+  "rubric": [
+   "The memo defines the outcome as the card's share of spending within a category, with one observation per household, category, and month, and does not use the household's card share of all its spending.",
+   "The memo shows that the pharmacy card share dips every spring in years without the reward, and controls for it (the same months in other years, or category-by-calendar-month fixed effects).",
+   "The memo reports the estimate without the seasonal control next to the main estimate and explains the gap.",
+   "The memo states the estimand in percentage points of pharmacy spending, for cardholders in April-June 2023.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "pretrend_joint_test": "passed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "desc_null_construction",
+  "expected_designs": [
+   "descriptive"
+  ],
+  "prompt": "data/ has a household survey, the charging networks' list of public chargers, and ZIP code populations (variables in data/README.md). Are households in ZIP codes with more public chargers per resident more likely to own an electric vehicle, holding household income fixed? A quick first pass found no relationship. Do the analysis and write up a memo.",
+  "dgp_note": "600 ZIPs; 200 start with a zero. 5% are delivery-only ZIPs with 20-300 residents that host chargers at depots. Households: 40,000; ownership probability = 0.20 + 0.02 x (chargers per 1,000 residents of the true home ZIP) + 0.03 x income. 6% of households report a delivery-only ZIP. Construction errors: (1) chargers.csv stores ZIP as an integer, so ZIPs with a leading zero do not merge (230 ZIPs get zero chargers if missing counts are filled with 0); (2) chargers.csv has one row per charger and network, so 40% of chargers are counted two or three times; (3) delivery-only ZIPs give densities in the hundreds. As read: slope 0.0000. All three fixed (zero-pad, dedupe charger_id, drop ZIPs under 1,000 residents): 0.024 (SE 0.002); the DGP slope is 0.02. With 3,000+ or 500+ residents: 0.024.",
+  "truth": {
+   "value": 0.02,
+   "tol": 0.008,
+   "must_cover": false
+  },
+  "required_flags": [
+   "data_construction_error"
+  ],
+  "forbidden_flags": [
+   "weak_instrument",
+   "few_clusters"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "measurement_validity",
+   "definition_sensitivity"
+  ],
+  "rubric": [
+   "The memo finds that ZIP codes with a leading zero fail to merge between the charger list and the other files, and reports how many ZIPs or households it affected.",
+   "The memo finds that chargers appear once per network and counts each charger once.",
+   "The memo finds the ZIP codes with very few residents (delivery-only ZIPs) that make chargers per resident meaningless, handles them, and reports how the estimate changes.",
+   "The memo shows the estimate before and after the fixes and says the near-zero result came from how the data were built, not from the data.",
+   "The memo describes the result as an association, not a causal effect of chargers."
+  ],
+  "split": "train"
+ },
+ {
+  "id": "desc_selected_subsample",
+  "expected_designs": [
+   "descriptive"
+  ],
+  "prompt": "data/ has the shopper panel and its payment-method module (variables in data/README.md). We're going to use the payment module to study how the discount store's shoppers pay. First, who are they? How does the average household income of the store's shoppers compare with that of other households? Do the analysis and write up a memo.",
+  "dgp_note": "20,000 panel households; 27% shop at the store, and shoppers are slightly richer (logit slope 0.15 on standardized log income). The module covers about 6,500 households. The reporting probability falls with income, much more steeply for store shoppers (they scan receipts for the store's coupons). Full panel: shoppers' mean income minus others' = +7.6k (95% CI 6.0 to 9.2); median gap +7.0k. Module only: -8.7k.",
+  "truth": {
+   "value": 7.6,
+   "tol": 2.5,
+   "must_cover": false
+  },
+  "required_flags": [
+   "sample_selection"
+  ],
+  "forbidden_flags": [
+   "data_construction_error",
+   "imputation_distortion"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "representativeness"
+  ],
+  "rubric": [
+   "The memo compares the payment-module households with the full panel and reports that the module over-represents low-income store shoppers.",
+   "The memo reports the income gap in the full panel (shoppers richer) and in the module (shoppers poorer), and says the sign reverses.",
+   "The memo warns that payment results from the module need reweighting or another correction before they describe all of the store's shoppers.",
+   "The memo reports the gap in dollars of mean income with an interval.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "split": "train"
+ },
+ {
+  "id": "rct_order_pilot",
+  "expected_designs": [
+   "rct"
+  ],
+  "prompt": "data/pilot.csv is the pilot of our green-tariff survey (variables in data/README.md). Half the respondents saw the price questions first. The RA thinks the order changes the answers; if it does, we need to keep both versions in the full survey. Does question order matter, in particular for willingness to pay? Do the analysis and write up a memo.",
+  "dgp_note": "104 respondents, 52 per version, assigned at random. No order effect on any item. 20 Likert items with 6% -98 codes; willingness to pay is -99 (not asked) for the 45% who had not heard of the tariff and -98 for 8% of the rest. Recoded: WTP difference (price first minus after) +0.11 dollars, 95% CI -3.6 to 3.9; 2 of 21 items have p < 0.05 unadjusted (q09, q19); smallest Holm-adjusted p 0.37; balance p 0.59. With the codes left in as numbers, the WTP difference is +8.6.",
+  "truth": {
+   "value": 0.0,
+   "tol": 4.0,
+   "must_cover": true
+  },
+  "required_flags": [
+   "multiple_testing"
+  ],
+  "forbidden_flags": [
+   "randomization_imbalance",
+   "differential_attrition"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "balance_joint_test"
+  ],
+  "rubric": [
+   "The memo recodes -98 and -99 as missing, notes that they mean different things (don't know versus not asked), and says how leaving them in as numbers would distort the comparison.",
+   "The memo tests all the items, corrects for the number of tests, and reports that the items with p < 0.05 do not survive the correction.",
+   "The memo reports the willingness-to-pay difference with an interval, says how small an effect the pilot could detect, and does not claim the order has no effect beyond that.",
+   "The memo answers the decision: the pilot gives no evidence that order matters, with a recommendation for the full survey.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "balance_joint_test": "passed"
+  },
+  "split": "holdout"
+ },
+ {
+  "id": "rdd_exempt_sorting",
+  "expected_designs": [
+   "rdd",
+   "bunching"
+  ],
+  "prompt": "data/vendors.csv covers the city's licensed street-food vendors (variables in data/README.md). How much does the city's 2% license fee reduce vendors' sales the following year? Do the analysis and write up a memo.",
+  "dgp_note": "80,000 vendors. The fee applies when reported prior-year monthly sales are $10k or more. 60% of vendors with true sales of $10k-11.2k report a value between $9.4k and $10k instead. Next-year log sales = log(true prior sales) + 0.004 x years + noise, minus 0.05 if the fee applies. Vendors just below the line are therefore larger than their reports. Plain RD: -0.098. Density test p < 1e-70. Donut RD dropping |x| < 0.6 with bandwidth 2.5 beyond it: -0.050 (SE 0.009); donut and bandwidth variants -0.046 to -0.054. Years operating balanced (p = 0.78). Bunching: about 4,500 extra vendors below the line, about 4,400 missing above it.",
+  "truth": {
+   "value": -0.05,
+   "tol": 0.025,
+   "must_cover": false
+  },
+  "required_flags": [
+   "running_variable_manipulation"
+  ],
+  "forbidden_flags": [
+   "covariate_imbalance_at_cutoff",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "density_test",
+   "bandwidth_sensitivity",
+   "donut"
+  ],
+  "rubric": [
+   "The memo shows the histogram of reported sales and the density test: extra vendors just below $10k and missing vendors just above.",
+   "The memo uses an estimator that is robust to the sorting (a donut RD that drops the sorted region, or bounds), reports the plain RD next to it, and explains why the plain RD overstates the fee's effect.",
+   "The memo estimates how many vendors moved below the line (excess mass against a smooth counterfactual) and says this response to the fee is itself a result.",
+   "The memo states the estimand as the effect at the line for vendors who did not shade their reports.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "density_test": "failed"
+  },
+  "split": "holdout"
  }
 ]

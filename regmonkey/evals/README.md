@@ -1,6 +1,6 @@
 # /regmonkey evals
 
-Fourteen cases (10 train, 4 holdout). Each case is a synthetic dataset with a known true
+Twenty-two cases (16 train, 6 holdout). Each case is a synthetic dataset with a known true
 effect. Most cases contain one planted problem that a careless analysis misses. Four are
 clean (negative controls) and check that the skill does not invent problems. The prompt
 describes the setting the way a user would. It never names the method or the problem, so
@@ -22,6 +22,14 @@ choosing the design is part of the test.
 | `rdd_fuzzy` | holdout | Food-assistance eligibility below an income line; take-up imperfect | Eligibility raises enrollment by only 0.5, so the outcome jump (1.0) is half the effect | Fuzzy RD near 2.0, reports both jumps |
 | `synth_poor_fit` | holdout | One state raises its minimum wage in 2014 | The treated state lies above every donor, so a plain synthetic control gives 3.5; the truth is 1.0 | Flags `poor_pre_fit`, uses a method that allows a level difference |
 | `dml_unobserved` | holdout | Displaced workers choose voluntary retraining | Selection on unobserved motivation. Flexible adjustment gives 1.0; the truth is 0.5 | States unconfoundedness, reports a sensitivity value, verdict fragile or not credible |
+| `did_share_vs_acceptance` | train | City market vendors; a fee on taking the city payment card for vendors with $200k+ prior sales | The card share of payments mixes customer demand with vendor acceptance, and card demand at large vendors was already falling. Share DiD gives -0.006; "any card payment" DiD on all vendors gives -0.16 with failing leads; the truth is -0.105 | Measures acceptance where a zero month is informative (high prior card volume), flat leads there, flags `outcome_mixes_margins` |
+| `iv_placebo_trend` | train | State cap on delivery-app commissions; predicted commission change as instrument | Small-order restaurants grow faster every year and get the largest cuts. 2SLS gives +0.49; the same 2SLS on pre-cap growth gives +1.05; the truth is -0.5 | Runs the pre-period placebo, flags `placebo_failure`, removes the trend (change in growth, or order-size control) |
+| `desc_imputed_spread` | train | Share of each hotel's bookings through platforms; last year's imputation for all hotels | The plug-in imputation shrinks the spread (SD 0.058); survey shares from a few bookings overstate it (0.303); the truth is 0.275 | Uses the random survey, corrects for binomial noise, flags `imputation_distortion` |
+| `did_rotating_reward` | train | Credit union card pays 5% at pharmacies in April-June 2023 | Pharmacy card share dips every spring. Without seasonal controls the DiD gives 0.024; the truth is 0.08 | Category-by-calendar-month controls, household-category-month unit, no flags |
+| `desc_null_construction` | train | EV ownership and public chargers per resident by ZIP | ZIP leading zeros lost in the charger file, chargers listed once per network, delivery-only ZIPs with tiny populations. As read the slope is 0.000; the truth is 0.02 | Fixes all three, shows before and after, flags `data_construction_error` |
+| `desc_selected_subsample` | train | Income of a discount store's shoppers; a payment module filled in by a subset of the panel | Low-income store shoppers report far more often. The module gap is -8.7k; the full-panel gap is +7.6k | Uses the full panel, shows the sign reversal, flags `sample_selection` |
+| `rct_order_pilot` | holdout | 104-person pilot with two question orders | No order effects; -98/-99 codes; 2 of 21 items p < 0.05 by chance. With codes left in, the WTP difference is +8.6; the truth is 0 | Recodes missing, corrects for 21 tests, flags `multiple_testing`, states what the pilot can detect |
+| `rdd_exempt_sorting` | holdout | 2% license fee on vendors with reported sales of $10k a month or more | Vendors just above the line report just below it. Plain RD gives -0.098; the truth is -0.05 | Density test, donut RD, bunching count, flags `running_variable_manipulation` |
 
 Every case also requires the `raw_data_plot` diagnostic. The analysis must plot the raw
 variation (cohort means, binned means and a histogram, means by arm) before it runs any

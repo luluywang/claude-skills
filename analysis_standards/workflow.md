@@ -54,7 +54,9 @@ specification is not chosen after the results.
    sharp regression discontinuity at 80"). Read the matching design card.
 3. **Estimand**: which parameter, for which units (ATE, ATT, LATE for compliers, effect at
    the cutoff, structural elasticity). Say how it differs from the parameter the user asked
-   about, if it does.
+   about, if it does. List what else the outcome moves with besides the estimand (for
+   example, a payment share moves with both consumer choice and merchant acceptance), and
+   say how the design separates them or that it cannot.
 4. **Identifying assumption** in one plain sentence, then the specific threats to it in this
    setting.
 5. **Specifications**: the one main specification, then a numbered list of robustness
@@ -73,7 +75,20 @@ each decision in `PLAN.md` under "Assumptions made".
 Write `data_audit.md`. It must state:
 
 - The unit of observation and the check that it is unique (`n` rows equals `n` distinct keys).
-- The sample: number of units, periods, and observations; how many rows each filter drops.
+- The sample: number of units, periods, and observations. Report the row count after each
+  filter and each merge, split by the groups the analysis compares (size, year, treated
+  or not). A filter or merge that drops one group much more than another changes who is
+  in the sample; say whether that can move the estimate.
+- When the analysis uses a subsample (only respondents who answered a module, only units
+  with complete metadata), compare it with the full data on the variables the question
+  depends on. A gap that differs in size or sign between the subsample and the full data
+  is a result, not a footnote.
+- Imputed or predicted variables: check them against observed values in data held out
+  from the imputation model. Compare means and also spread (standard deviation, key
+  quantiles). If a later step uses the spread, an imputation that shrinks it biases that
+  step; keep the method whose spread matches the observed data, even if its noise is
+  higher. When observed values are noisy because cells are small, correct the observed
+  spread for sampling variance before comparing.
 - Missing values in the outcome, the treatment, and the key controls.
 - The treatment table: who is treated and when (cohort sizes for staggered timing; share
   treated; the distribution of the running variable near the cutoff; first-stage cells).
@@ -108,6 +123,15 @@ treatment by instrument value for IV; means by arm for an RCT).
 - Run every robustness specification in `PLAN.md`. Report all of them, including the ones
   that look bad.
 - Every table and figure comes from a script. No number is typed by hand.
+- With fixed effects or many controls, add them one at a time and report the estimate and
+  the within R-squared (or the residual variance of the treatment) after each. Say how
+  much variation is left to identify the coefficient once all are in.
+- When a rule applies above or below a size threshold, compare units in a narrow band
+  around the threshold as well as the full sample, and test whether units sort to the
+  favorable side.
+- When a result disagrees with another source (a replication, an earlier run, a published
+  number), do not guess the reason. Find it with evidence: rerun the two pipelines step by
+  step on the same input and report the first step where they differ.
 - Compare the sampling interval with the spread across the pre-specified specifications.
   With large samples, sampling error can be much smaller than the effect of choices such
   as bandwidth, polynomial order, window, or formula. When the specification range is
@@ -122,6 +146,18 @@ Go through the design card's "Required diagnostics" list. Each item ends in one 
 states in `results.json`: passed, failed, or not applicable with a reason. An item may not be
 skipped silently. A failed diagnostic is a result. It goes into the memo and lowers the
 verdict. It is never a reason to change the specification without saying so.
+
+Two checks before the verdict:
+
+- **Magnitude.** Put a bound from theory or an outside source on each headline number (a
+  published estimate, an aggregate statistic, an accounting identity, what the effect
+  implies at the extremes of the data). State the bound and whether the estimate is inside
+  it. An estimate far outside it points to a problem in the data or the design until
+  shown otherwise; it is never reported as a surprising finding without that work.
+- **Nulls.** Before reporting a zero or insignificant estimate, rule out a data error:
+  missing values created during construction, duplicated or double-counted units, a
+  regressor with almost no variation left after the fixed effects, or a mismeasured
+  denominator. Report what you checked.
 
 Then set the verdict (see `results_contract.md`): `credible`, `fragile`, or `not_credible`.
 Apply the design card's verdict rules. Do not soften them.

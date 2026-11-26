@@ -92,3 +92,10 @@ Structural: `demand_logit`, `demand_blp`, `ddc`, `production`, `smm`, `auction`,
 | `non_convergence` | The optimizer did not reach a point with a small gradient and a positive-definite Hessian. |
 | `poor_fit` | The model misses targeted or key untargeted moments. |
 | `multiple_equilibria` | The counterfactual solver finds more than one equilibrium. |
+| `sample_selection` | A filter, merge, or subsample changes who is in the analysis sample enough to move the estimate (for example, records with missing metadata dropped unevenly across groups, or a reporting subsample that differs from the full data). |
+| `data_construction_error` | A coding or construction step produces wrong values: duplicated or double-counted units, missing values created by a merge, a wrong denominator, a threshold that misclassifies units. |
+| `outcome_mixes_margins` | The outcome moves with a margin other than the estimand (for example, a share that moves with both demand and availability), and the design does not separate them. |
+| `placebo_failure` | A placebo outcome, period, or group shows an effect where there should be none. |
+| `multiple_testing` | A finding is one of many comparisons, and it does not survive a correction for the number of tests. |
+| `imputation_distortion` | An imputed or predicted variable misstates a moment the analysis uses (usually it shrinks the spread). |
+| `implausible_magnitude` | The estimate lies far outside a bound from theory or an outside benchmark. |

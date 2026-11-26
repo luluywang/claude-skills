@@ -406,10 +406,339 @@ def bunching_kink(out: Path) -> None:
     )
 
 
+def did_share_vs_acceptance(out: Path) -> None:
+    rng = np.random.default_rng(401)
+    n, months, fee_month = 10000, np.arange(1, 21), 11
+    size = np.exp(rng.normal(np.log(150), 0.5, n))  # prior-year sales, $ thousands
+    big = size >= 200
+    lam = np.exp(rng.normal(np.log(5), 1.2, n))  # card-paying customers per month if accepted
+    other = np.exp(rng.normal(np.log(400), 0.4, n)) * (size / 150) ** 0.5
+    drop_month = np.full(n, 99)
+    # 12% of large vendors stop accepting at the fee month or within 2 months after
+    quit = big & (rng.random(n) < 0.12)
+    drop_month[quit] = fee_month + rng.integers(0, 3, quit.sum())
+    # small background churn for everyone (stop accepting at a random month)
+    churn = rng.random(n) < 0.04
+    drop_month[churn] = np.minimum(drop_month[churn], rng.integers(2, 21, churn.sum()))
+    rows = []
+    for t in months:
+        accept = t < drop_month
+        # demand for card payments at large vendors falls 5% a month throughout (customer mix)
+        rate = lam * np.where(big, np.exp(-0.05 * (t - 1)), 1.0) * accept
+        card = rng.poisson(rate)
+        cash_other = rng.poisson(other)
+        rows.append(pd.DataFrame({"vendor_id": np.arange(1, n + 1), "month": t,
+                                  "card_payments": card, "other_payments": cash_other}))
+    df = pd.concat(rows)
+    vend = pd.DataFrame({"vendor_id": np.arange(1, n + 1), "prior_year_sales_k": size.round(1)})
+    df.to_csv(out / "vendor_months.csv", index=False)
+    vend.to_csv(out / "vendors.csv", index=False)
+    (out / "README.md").write_text(
+        "# Market vendors and the city payment card\n\n"
+        "Vendors at the city's public markets may take payment with the city's prepaid\n"
+        "payment card. Taking the card was free for every vendor until month 11. From month 11\n"
+        "on, vendors whose prior-year sales were $200,000 or more pay a 1.5% fee on card\n"
+        "payments. Vendors below $200,000 still pay nothing.\n\n"
+        "## vendors.csv (one row per vendor)\n"
+        "- `vendor_id`\n"
+        "- `prior_year_sales_k`: sales in the year before month 1, thousands of dollars.\n\n"
+        "## vendor_months.csv (one row per vendor and month, months 1-20)\n"
+        "- `card_payments`: number of payments made with the city card that month.\n"
+        "- `other_payments`: number of payments made any other way (cash, bank cards).\n\n"
+        "The city does not record which vendors take the card; it only sees card payments.\n"
+    )
+
+
+def iv_placebo_trend(out: Path) -> None:
+    rng = np.random.default_rng(402)
+    n = 5000
+    ticket = np.exp(rng.normal(np.log(30), 0.45, n))  # pre-period average order, dollars
+    app_share = rng.beta(4, 4, n)  # pre-period share of orders through apps
+    # cap: commission becomes $1.50 + 2% of the order, if lower than the old 15% rate
+    old = 0.15
+    new = np.minimum(old, 1.5 / ticket + 0.02)
+    predicted = (new - old) * 100 * app_share  # change in the average commission, pp of sales
+    actual = predicted + rng.normal(0, 0.6, n)
+    a = rng.normal(0, 3, n)
+    trend = -6.0 * (np.log(ticket) - np.log(30))  # small-ticket restaurants grow faster every year
+    beta = 0.5  # sales growth (pct) per 1 pp fall in commission -> coefficient on change = -0.5
+    g1 = a + trend + rng.normal(0, 4, n)                 # growth year 1 to 2 (both before the cap)
+    g2 = a + trend - beta * actual + rng.normal(0, 4, n)  # growth year 2 to 3 (cap in effect in year 3)
+    pd.DataFrame({"restaurant_id": np.arange(1, n + 1),
+                  "avg_order_usd": ticket.round(2), "app_share_pre": app_share.round(4),
+                  "predicted_commission_change_pp": predicted.round(4),
+                  "commission_change_pp": actual.round(4),
+                  "sales_growth_y1_y2": g1.round(3), "sales_growth_y2_y3": g2.round(3)}
+                 ).to_csv(out / "restaurants.csv", index=False)
+    (out / "README.md").write_text(
+        "# restaurants.csv\n\n"
+        "One row per restaurant that sells through delivery apps. At the start of year 3 a\n"
+        "state rule capped the commission delivery apps may charge restaurants at $1.50 per\n"
+        "order plus 2% of the order value, where that is below the old 15% commission.\n\n"
+        "- `restaurant_id`\n"
+        "- `avg_order_usd`: average order value in years 1-2.\n"
+        "- `app_share_pre`: share of the restaurant's orders placed through apps in years 1-2.\n"
+        "- `predicted_commission_change_pp`: the change in the restaurant's average commission,\n"
+        "  as a percent of total sales, that the cap implies given its years 1-2 order value\n"
+        "  and app share (computed by us from the rule).\n"
+        "- `commission_change_pp`: the actual change in the average commission paid, year 2 to\n"
+        "  year 3, percent of sales.\n"
+        "- `sales_growth_y1_y2`, `sales_growth_y2_y3`: percent growth in total sales.\n"
+    )
+
+
+def desc_imputed_spread(out: Path) -> None:
+    rng = np.random.default_rng(403)
+    n = 10000
+    rooms = np.exp(rng.normal(np.log(40), 0.8, n)).round().clip(5, 800).astype(int)
+    stars = rng.integers(1, 6, n)
+    urban = (rng.random(n) < 0.5).astype(int)
+    age = rng.integers(1, 60, n)
+    website = (rng.random(n) < 0.6).astype(int)
+    x1 = -0.5 + 0.4 * urban - 0.8 * website + 0.15 * (stars - 3) + rng.normal(0, 1.2, n)
+    uses = rng.random(n) < 1 / (1 + np.exp(-x1))
+    mu = 0.1 + 0.3 * urban - 0.5 * website - 0.004 * (age - 30)
+    cond = 1 / (1 + np.exp(-(mu + rng.normal(0, 1.1, n))))
+    share = np.where(uses, cond, 0.0)
+    # survey: random 20% of hotels; share measured from a random sample of their bookings
+    survey = rng.random(n) < 0.2
+    m = np.maximum(2, np.round(rooms * 0.15 * rng.uniform(0.5, 1.5, n))).astype(int)
+    k = rng.binomial(m, share)
+    # the earlier imputation: two-part model fit on the survey, plugged in as P_hat * E[share|use]
+    X = np.column_stack([np.ones(n), urban, website, stars - 3, age - 30, np.log(rooms)])
+    obs = k / m
+    ys = survey
+    # logit for any use, by Newton
+    yb = (obs[ys] > 0).astype(float); Xs = X[ys]
+    b = np.zeros(X.shape[1])
+    for _ in range(25):
+        p = 1 / (1 + np.exp(-Xs @ b)); W = p * (1 - p)
+        b += np.linalg.solve(Xs.T @ (Xs * W[:, None]), Xs.T @ (yb - p))
+    pos = ys & (obs > 0)
+    g = np.linalg.lstsq(X[pos], np.log(obs[pos]), rcond=None)[0]
+    imputed = (1 / (1 + np.exp(-X @ b))) * np.minimum(1, np.exp(X @ g))
+    df = pd.DataFrame({"hotel_id": np.arange(1, n + 1), "rooms": rooms, "stars": stars,
+                       "urban": urban, "years_open": age, "own_booking_site": website,
+                       "in_survey": survey.astype(int),
+                       "survey_bookings_checked": np.where(survey, m, np.nan),
+                       "survey_platform_bookings": np.where(survey, k, np.nan),
+                       "platform_share_imputed": imputed.round(4)})
+    df.to_csv(out / "hotels.csv", index=False, na_rep="")
+    (out / "README.md").write_text(
+        "# hotels.csv\n\n"
+        "One row per licensed hotel in the region (10,000 hotels).\n\n"
+        "- `hotel_id`, `rooms`, `stars` (1-5), `urban` (1 = in a city), `years_open`,\n"
+        "  `own_booking_site` (1 = the hotel takes bookings on its own website).\n"
+        "- `in_survey`: 1 if the hotel was in last year's survey. The survey drew hotels at\n"
+        "  random from the license list.\n"
+        "- `survey_bookings_checked`: for surveyed hotels, the number of bookings from one\n"
+        "  week that the surveyor checked.\n"
+        "- `survey_platform_bookings`: how many of those bookings came through online booking\n"
+        "  platforms.\n"
+        "- `platform_share_imputed`: the share of each hotel's bookings that come through\n"
+        "  platforms, as imputed for every hotel by last year's analyst from a two-part model\n"
+        "  (any platform use, then the share among users) fit on the surveyed hotels.\n"
+    )
+
+
+def did_rotating_reward(out: Path) -> None:
+    rng = np.random.default_rng(404)
+    n = 3000
+    cats = ["pharmacy", "grocery", "fuel", "restaurants"]
+    months = pd.period_range("2021-01", "2024-12", freq="M")
+    promo = (months >= pd.Period("2023-04", "M")) & (months <= pd.Period("2023-06", "M"))
+    base = {"pharmacy": 0.30, "grocery": 0.35, "fuel": 0.40, "restaurants": 0.32}
+    hh = rng.normal(0, 0.08, n)
+    rows = []
+    for j, c in enumerate(cats):
+        cat_hh = rng.normal(0, 0.05, n)
+        spend_mu = {"pharmacy": 80, "grocery": 450, "fuel": 160, "restaurants": 220}[c]
+        for t, mth in enumerate(months):
+            q2 = mth.month in (4, 5, 6)
+            # every spring, pharmacy spending shifts to health-account cards: card share dips
+            season = -0.07 if (c == "pharmacy" and q2) else 0.0
+            eff = 0.08 if (c == "pharmacy" and promo[t]) else 0.0
+            sh = np.clip(base[c] + hh + cat_hh + 0.001 * t + season + eff + rng.normal(0, 0.06, n), 0, 1)
+            spend = np.exp(rng.normal(np.log(spend_mu), 0.5, n))
+            rows.append(pd.DataFrame({"household_id": np.arange(1, n + 1), "month": str(mth),
+                                      "category": c, "spend": spend.round(2),
+                                      "spend_on_card": (spend * sh).round(2)}))
+    pd.concat(rows).to_csv(out / "card_spending.csv", index=False)
+    (out / "README.md").write_text(
+        "# card_spending.csv\n\n"
+        "A panel of 3,000 households that hold a cash-back card from a regional credit union.\n"
+        "One row per household, month (January 2021 to December 2024), and spending category.\n\n"
+        "- `household_id`, `month` (YYYY-MM), `category`: pharmacy, grocery, fuel, restaurants.\n"
+        "- `spend`: the household's total spending in the category that month, any payment\n"
+        "  method (dollars).\n"
+        "- `spend_on_card`: the part of `spend` paid with the cash-back card.\n\n"
+        "The card normally pays 1% cash back everywhere. From April to June 2023 it paid 5%\n"
+        "cash back at pharmacies.\n"
+    )
+
+
+def desc_null_construction(out: Path) -> None:
+    rng = np.random.default_rng(405)
+    nz = 600
+    zips = np.array([f"{z:05d}" for z in rng.choice(np.arange(10000, 99999), nz, replace=False)])
+    zips[:200] = [f"0{z:04d}" for z in rng.choice(np.arange(1000, 9999), 200, replace=False)]
+    pop = np.exp(rng.normal(np.log(15000), 0.6, nz)).round()
+    pobox = rng.random(nz) < 0.05  # delivery-only zips with almost no residents
+    pop[pobox] = rng.integers(20, 300, pobox.sum())
+    inc = rng.normal(0, 1, nz)  # standardized median income
+    density = np.clip(np.exp(0.5 + 0.4 * inc + rng.normal(0, 0.5, nz)), 0.05, None)  # chargers per 1,000 residents
+    density[pobox] = rng.uniform(0.5, 3, pobox.sum())
+    n_chg = rng.poisson(density * np.where(pobox, 15000, pop) / 1000)  # pobox zips: chargers at a depot
+    # charger list: one row per charger and network it belongs to
+    chg = []
+    cid = 0
+    for z, k in zip(zips, n_chg):
+        for _ in range(k):
+            cid += 1
+            nets = ["A"] if rng.random() < 0.6 else ["A", "B"] if rng.random() < 0.7 else ["A", "B", "C"]
+            for net in nets:
+                chg.append((cid, z, net))
+    chg = pd.DataFrame(chg, columns=["charger_id", "zip", "network"])
+    # the charger file stores zip as a number, so leading zeros are lost
+    chg["zip"] = chg["zip"].astype(int)
+    true_dens = pd.Series(n_chg, index=zips) / pd.Series(pop, index=zips) * 1000
+    # households
+    nh = 40000
+    hz = rng.choice(np.arange(nz)[~pobox], nh)
+    hinc = inc[hz] + rng.normal(0, 1, nh)
+    d_true = n_chg[hz] / pop[hz] * 1000
+    p = np.clip(0.20 + 0.02 * d_true + 0.03 * hinc, 0.001, 0.999)
+    ev = (rng.random(nh) < p).astype(int)
+    # 6% of households give a delivery-only (PO box) ZIP as their address
+    rec = hz.copy()
+    mail = rng.random(nh) < 0.06
+    rec[mail] = rng.choice(np.arange(nz)[pobox], mail.sum())
+    hh = pd.DataFrame({"household_id": np.arange(1, nh + 1), "zip": zips[rec],
+                       "income_std": hinc.round(3), "owns_ev": ev})
+    hh.to_csv(out / "households.csv", index=False)
+    chg.to_csv(out / "chargers.csv", index=False)
+    pd.DataFrame({"zip": zips, "population": pop.astype(int)}).to_csv(out / "zip_population.csv", index=False)
+    (out / "README.md").write_text(
+        "# EV charger access and EV ownership\n\n"
+        "## households.csv (household survey)\n"
+        "- `household_id`, `zip` (5-digit ZIP code of residence), `income_std` (household\n"
+        "  income, standardized), `owns_ev` (1 if the household owns an electric vehicle).\n\n"
+        "## chargers.csv (public charger list from the charging networks)\n"
+        "- `charger_id`, `zip`, `network` (the network the charger can be used through).\n\n"
+        "## zip_population.csv\n"
+        "- `zip`, `population` (residents).\n"
+    )
+    # truth note for the case author: slope 0.02 per charger per 1,000 residents
+
+
+def desc_selected_subsample(out: Path) -> None:
+    rng = np.random.default_rng(406)
+    n = 20000
+    income = np.exp(rng.normal(np.log(70), 0.55, n))  # thousands
+    # shoppers at the store: slightly richer on average
+    z = (np.log(income) - np.log(70)) / 0.55
+    shops = rng.random(n) < 1 / (1 + np.exp(-(-1.0 + 0.15 * z)))
+    # who fills in the payment module: low-income shoppers at the store scan receipts for its
+    # coupon programme; high-income households rarely report
+    lr = -1.0 - 0.6 * z + np.where(shops, 0.9 - 1.8 * z, 0)
+    reports = rng.random(n) < 1 / (1 + np.exp(-lr))
+    age = rng.integers(22, 85, n)
+    hhsize = rng.integers(1, 7, n)
+    panel = pd.DataFrame({"household_id": np.arange(1, n + 1), "income_k": income.round(1),
+                          "age_head": age, "household_size": hhsize,
+                          "shops_at_store": shops.astype(int)})
+    rep = panel[reports].copy()
+    rep["share_paid_cash"] = np.clip(0.35 - 0.002 * rep["income_k"] + rng.normal(0, 0.1, len(rep)), 0, 1).round(3)
+    rep["share_paid_card"] = (1 - rep["share_paid_cash"]).round(3)
+    panel.to_csv(out / "panel_households.csv", index=False)
+    rep.to_csv(out / "payment_module.csv", index=False)
+    (out / "README.md").write_text(
+        "# Shopper panel\n\n"
+        "## panel_households.csv\n"
+        "All 20,000 households in the shopper panel.\n"
+        "- `household_id`, `income_k` (household income, thousands of dollars), `age_head`,\n"
+        "  `household_size`, `shops_at_store` (1 if the household made at least one trip to\n"
+        "  the discount store during the year).\n\n"
+        "## payment_module.csv\n"
+        "Households that filled in the panel's payment-method module this year, with the same\n"
+        "demographic columns plus:\n"
+        "- `share_paid_cash`, `share_paid_card`: share of the household's grocery spending paid\n"
+        "  in cash and by card.\n"
+    )
+
+
+def rct_order_pilot(out: Path) -> None:
+    rng = np.random.default_rng(447)
+    n = 104
+    version = np.array([0] * 52 + [1] * 52)
+    rng.shuffle(version)
+    age = rng.integers(20, 80, n)
+    owner = (rng.random(n) < 0.6).astype(int)
+    aware = (rng.random(n) < 0.55).astype(int)
+    df = pd.DataFrame({"respondent_id": np.arange(1, n + 1), "price_first": version,
+                       "age": age, "homeowner": owner, "heard_of_tariff": aware})
+    # 20 attitude items on 1-7 scales; no order effects
+    for j in range(1, 21):
+        v = np.clip(np.round(4 + rng.normal(0, 1.5, n)), 1, 7).astype(int)
+        dk = rng.random(n) < 0.06
+        v = np.where(dk, -98, v)
+        df[f"q{j:02d}"] = v
+    # willingness to pay: asked only of those who have heard of the tariff
+    wtp = np.clip(np.round(rng.normal(12, 7, n)), 0, 40).astype(int)
+    wtp = np.where(rng.random(n) < 0.08, -98, wtp)
+    wtp = np.where(aware == 1, wtp, -99)
+    df["wtp_monthly_usd"] = wtp
+    df.to_csv(out / "pilot.csv", index=False)
+    (out / "README.md").write_text(
+        "# pilot.csv\n\n"
+        "Pilot of a household survey about a utility's green electricity tariff. Each\n"
+        "respondent was assigned at random to one of two versions of the questionnaire.\n\n"
+        "- `respondent_id`, `age`, `homeowner`.\n"
+        "- `price_first`: 1 if the respondent saw the block of questions about electricity\n"
+        "  prices before the block about the tariff; 0 if after.\n"
+        "- `heard_of_tariff`: 1 if the respondent had heard of the tariff (asked before either\n"
+        "  block).\n"
+        "- `q01`-`q20`: attitude questions on a 1-7 scale (7 = strongly agree).\n"
+        "- `wtp_monthly_usd`: the most the respondent would pay per month, in dollars, for the\n"
+        "  tariff.\n\n"
+        "Codes: -98 = don't know or refused; -99 = not asked.\n"
+    )
+
+
+def rdd_exempt_sorting(out: Path) -> None:
+    rng = np.random.default_rng(408)
+    n = 80000
+    s_true = np.exp(rng.normal(np.log(9.0), 0.45, n))  # true prior-year monthly sales, $ thousands
+    years = rng.integers(1, 25, n)
+    # vendors just above $10k shade their reported sales to just under the line
+    shift = (s_true >= 10.0) & (s_true < 11.2) & (rng.random(n) < 0.6)
+    s_rep = np.where(shift, rng.uniform(9.4, 9.99, n), s_true)
+    fee = (s_rep >= 10.0).astype(int)
+    # outcome: log monthly sales next year; fee lowers it by 0.05
+    y = np.log(s_true) + 0.02 + 0.004 * years - 0.05 * fee + rng.normal(0, 0.08, n)
+    pd.DataFrame({"vendor_id": np.arange(1, n + 1), "reported_monthly_sales_k": s_rep.round(3),
+                  "years_operating": years, "log_sales_next_year": y.round(4)}
+                 ).to_csv(out / "vendors.csv", index=False)
+    (out / "README.md").write_text(
+        "# vendors.csv\n\n"
+        "Street-food vendors licensed by the city. A 2% license fee on sales applies to vendors\n"
+        "whose average monthly sales in the prior year, as reported on the license renewal,\n"
+        "were $10,000 or more. Vendors below $10,000 are exempt.\n\n"
+        "- `vendor_id`\n"
+        "- `reported_monthly_sales_k`: average monthly sales in the prior year, as reported on\n"
+        "  the renewal form, thousands of dollars. This sets the fee.\n"
+        "- `years_operating`: years the vendor has held a license.\n"
+        "- `log_sales_next_year`: log of average monthly sales in the following year, from the\n"
+        "  city's card-terminal records (thousands of dollars).\n"
+    )
+
+
 CASES = {f.__name__: f for f in
          [did_staggered_het, did_pretrend, iv_weak, rdd_manipulation, rct_attrition, rdd_clean,
           did_clean, event_anticipation, rdd_fuzzy, iv_lottery_late, synth_poor_fit,
-          did_few_clusters, dml_unobserved, bunching_kink]}
+          did_few_clusters, dml_unobserved, bunching_kink, did_share_vs_acceptance,
+          iv_placebo_trend, desc_imputed_spread, did_rotating_reward, desc_null_construction,
+          desc_selected_subsample, rct_order_pilot, rdd_exempt_sorting]}
 
 
 def main() -> None:

@@ -33,3 +33,14 @@ demand_logit_endog 1.0, ddc_rust 1.0 (judge FIRST_PARAGRAPH fail: verdict word i
 | entry_br | 1.0 | – | 4/5 |
 
 Holdout mean 0.96. Train: all 6 train cases at 1.0 after eval fixes.
+
+## Rules from the PI's RA threads (2026-11-26, not from eval failures)
+
+Source: the PI's recurring corrections to research assistants in task-tracker comment threads (catalog kept outside the repo). These rules come from real projects, so they are added without a failing train case. Edits, all in `analysis_standards/`:
+- `workflow.md` Phase 1: the estimand lists what else the outcome moves with.
+- `workflow.md` Phase 2: row counts after each filter and merge, split by compared groups; compare a subsample with the full data; check imputed variables against held-out observed values, including the spread.
+- `workflow.md` Phase 3: add fixed effects one at a time; compare a narrow band around a size threshold; find the cause of a disagreement with another source step by step.
+- `workflow.md` Phase 4: a magnitude bound from theory or an outside source for each headline number; rule out data errors before reporting a null.
+- `results_contract.md`: 7 new flags (`sample_selection`, `data_construction_error`, `outcome_mixes_margins`, `placebo_failure`, `multiple_testing`, `imputation_distortion`, `implausible_magnitude`).
+
+New cases built from the same threads test these rules (10 cases: 7 train, 3 holdout). Because the rules and the cases share a source, the holdout cases test the rules on settings the rules never name, not on unseen problem types. Prediction: the old cases do not change score; watch for false alarms from the new flags.
