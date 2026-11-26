@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Install skills and mods to ~/.claude/skills/, then wire the hooks of skills that have them.
+# evals/ folders stay in the repo: they hold true answers the installed skill must not see.
 # Safe to re-run: this is the one update button. ~/.claude/CLAUDE.md is per machine and not managed here.
 # Usage: ./install.sh           (all skills)
 #        ./install.sh econ_ra   (single skill)
@@ -40,6 +41,7 @@ for skill in "${SKILLS[@]}"; do
     rsync -a --delete \
         --exclude='current/' \
         --exclude='history/' \
+        --exclude='evals/' \
         --exclude='.DS_Store' \
         "$SRC_DIR/$skill/" "$DEST_DIR/$skill/"
     echo "OK    $skill"

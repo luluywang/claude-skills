@@ -40,3 +40,6 @@ writing_examples/**/*.log
 # API keys (synced via Dropbox, never committed)
 pangram/pangram.api
 *.api
+
+# Eval reference solutions are part of the skills (the top-level reference/ stays ignored)
+!*/evals/reference/

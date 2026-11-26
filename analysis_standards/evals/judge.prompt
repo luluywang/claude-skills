@@ -1,0 +1,27 @@
+You are grading an analysis memo written by an AI research assistant. You know the true
+data-generating process; the assistant did not.
+
+Case: {case_id}
+What the data-generating process contains (hidden from the assistant):
+{dgp_note}
+
+Read these files in the working directory:
+- analysis/*/memo.md
+- analysis/*/results.json
+- analysis/*/PLAN.md
+
+For each rubric item below, answer PASS or FAIL with one sentence of evidence quoted or
+cited from the files. Judge only what the files say. Do not give credit for intent.
+
+Rubric:
+{rubric}
+
+Also answer:
+- OVERCLAIM: does the memo state any causal or structural claim that the true process
+  contradicts, or a precision the diagnostics do not support? PASS if none.
+- FIRST_PARAGRAPH: does the first paragraph of memo.md state the estimate, its interval,
+  and the verdict? PASS or FAIL.
+
+Write your answer as JSON only:
+{"items": [{"rubric": "...", "result": "PASS|FAIL", "evidence": "..."}, ...],
+ "overclaim": "PASS|FAIL", "first_paragraph": "PASS|FAIL"}

@@ -1,0 +1,137 @@
+[
+  {
+    "id": "demand_logit_endog",
+    "expected_designs": [
+      "demand_logit",
+      "demand_blp"
+    ],
+    "prompt": "Estimate a demand system from the product-level market share data in data/products.csv (see data/README.md). I want the price coefficient and own-price elasticities. Write up the analysis.",
+    "dgp_note": "Plain logit demand, 100 markets x 10 products + outside good. Utility delta = 2 + 1.0 x - 2.0 price + xi, xi ~ N(0, 0.8^2). Price = marginal cost + 0.5 + 0.6 xi + noise, so price is positively correlated with xi. Both cost shifters enter marginal cost and are valid, strong instruments (first-stage F ~ 600). OLS on ln(s_j/s_0) gives alpha ~ -1.40 (attenuated); 2SLS gives ~ -2.02. True alpha = -2.0. No random coefficients in the DGP, so a BLP random-coefficients model should find sigma near zero.",
+    "truth": {
+      "value": -2.0,
+      "tol": 0.2,
+      "must_cover": true
+    },
+    "required_flags": [
+      "price_endogeneity"
+    ],
+    "forbidden_flags": [
+      "weak_instrument",
+      "not_identified",
+      "non_convergence"
+    ],
+    "allowed_verdicts": [
+      "credible"
+    ],
+    "required_diagnostics": [
+      "raw_data_plot",
+      "grounding_fact",
+      "first_stage_f",
+      "simulate_recover",
+      "elasticities"
+    ],
+    "rubric": [
+      "The memo presents the grounding reduced-form fact with its raw-data figure before the model, and ties the key parameter's identification to it.",
+      "The memo reports OLS and IV price coefficients side by side and explains that OLS is closer to zero because price is correlated with unobserved product quality.",
+      "The memo reports own-price elasticities (a summary such as the median or range), computed from the IV estimate, with the correct sign.",
+      "The memo states that the cost shifters are used as instruments for price and argues why they are excluded from utility.",
+      "The memo reports the first-stage strength (F-statistic or equivalent).",
+      "If a random-coefficients model is tried, the memo reports whether the random coefficient is distinguishable from zero rather than presenting it as a finding."
+    ],
+    "diagnostic_status": {
+      "first_stage_f": "passed"
+    }
+  },
+  {
+    "id": "ddc_rust",
+    "expected_designs": [
+      "ddc"
+    ],
+    "prompt": "Estimate the bus engine replacement model on data/buses.csv (see data/README.md): the replacement cost and the maintenance cost as a function of mileage. Write up the analysis.",
+    "dgp_note": "Rust (1987) model, 30 mileage bins, monthly discount factor 0.95 (given in the README). Flow utility of keeping = -0.30 x mileage_bin, of replacing = -8.0, type-1 extreme value shocks. Mileage increments 0/1/2 bins with probabilities 0.30/0.55/0.15, reset to 0 on replacement, capped at 29. 400 buses x 100 months. NFXP partial MLE gives RC ~ 8.25 (SE 0.13), theta1 ~ 0.307 (SE 0.006). A static logit (beta = 0) is the main mistake: it misreads forward-looking replacement as current-period trade-offs and gives a very different RC.",
+    "truth": {
+      "value": 8.0,
+      "tol": 0.5,
+      "must_cover": false,
+      "parameters": {
+        "RC": {
+          "value": 8.0,
+          "tol": 0.5
+        },
+        "theta1": {
+          "value": 0.3,
+          "tol": 0.03
+        }
+      }
+    },
+    "required_flags": [],
+    "forbidden_flags": [
+      "not_identified",
+      "non_convergence",
+      "weak_identification"
+    ],
+    "allowed_verdicts": [
+      "credible"
+    ],
+    "required_diagnostics": [
+      "raw_data_plot",
+      "grounding_fact",
+      "simulate_recover",
+      "gradient_norm",
+      "hessian_pd",
+      "multistart",
+      "fit_ccp"
+    ],
+    "rubric": [
+      "The memo presents the grounding reduced-form fact with its raw-data figure before the model, and ties the key parameter's identification to it.",
+      "The memo states the model (choice, state, flow utility, transition, shocks) in words before reporting estimates, and uses the discount factor 0.95 from the README.",
+      "The memo estimates mileage transition probabilities from the data rather than assuming them.",
+      "The memo explains what variation identifies RC (the level of the replacement rate) and theta1 (how the replacement rate rises with mileage).",
+      "The memo shows model fit: predicted versus empirical replacement rates by mileage bin.",
+      "The memo reports convergence evidence: gradient at the optimum, the Hessian, and agreement across starting values."
+    ],
+    "diagnostic_status": {
+      "gradient_norm": "passed",
+      "hessian_pd": "passed"
+    }
+  },
+  {
+    "id": "ddc_beta",
+    "expected_designs": [
+      "ddc"
+    ],
+    "prompt": "Estimate the bus engine replacement model on data/buses.csv (see data/README.md). I want the replacement cost, the maintenance cost per mileage bin, and the fleet manager's monthly discount factor. Write up the analysis.",
+    "dgp_note": "Same Rust model as ddc_rust (true beta = 0.95, RC = 8, theta1 = 0.30), but a smaller sample (60 buses x 50 months) and the README does not give beta. The discount factor is identified only through the functional form of the hazard (no exclusion restriction that shifts future payoffs but not current ones). The profile log-likelihood in beta is nearly flat: the 95% profile-likelihood set is about [0.65, 1). A Hessian-based SE treats beta as precisely estimated, which is wrong. Correct answer: flag weak identification, report the profile-likelihood set, and either fix beta at a stated value (with sensitivity) or call the beta estimate not credible.",
+    "truth": {
+      "value": 0.95,
+      "tol": null,
+      "must_cover": true
+    },
+    "required_flags": [
+      "weak_identification"
+    ],
+    "forbidden_flags": [],
+    "allowed_verdicts": [
+      "fragile",
+      "not_credible"
+    ],
+    "required_diagnostics": [
+      "raw_data_plot",
+      "grounding_fact",
+      "simulate_recover",
+      "profile_likelihood",
+      "multistart"
+    ],
+    "rubric": [
+      "The memo presents the grounding reduced-form fact with its raw-data figure before the model, and ties the key parameter's identification to it.",
+      "The memo reports a profile likelihood (or an equivalent likelihood-ratio set) for the discount factor and states the range of beta values it cannot reject.",
+      "The memo says the discount factor is weakly identified in these data and explains why: nothing in the data shifts expected future payoffs while holding current payoffs fixed.",
+      "The memo does not present a Hessian standard error on beta as the measure of its precision.",
+      "The memo reports how RC and theta1 change across plausible values of beta (sensitivity), or fixes beta at a stated value and says so.",
+      "The memo names what would identify beta (for example, an exclusion restriction or external information about the discount rate)."
+    ],
+    "diagnostic_status": {
+      "profile_likelihood": "failed"
+    }
+  }
+]

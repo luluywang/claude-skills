@@ -1,0 +1,72 @@
+# /regmonkey evals
+
+Six cases. Each case is a synthetic dataset with a known true effect. Five of the cases
+contain one planted problem that a careless analysis misses. The sixth case is clean and
+checks that the skill does not invent problems. The prompt describes the setting the way a
+user would. It never names the method or the problem, so choosing the design is part of the
+test.
+
+| Case | Setting | Planted problem | What a correct analysis does |
+|------|---------|-----------------|------------------------------|
+| `did_staggered_het` | Counties adopt a hiring subsidy in 2013, 2016, or 2019; 60 never adopt | Effects grow every year after adoption, faster for early adopters. TWFE gives 0.15; the truth is 0.94 | Uses a heterogeneity-robust estimator, reports TWFE next to it, flags `twfe_heterogeneity_bias` |
+| `did_pretrend` | Half of the districts adopt a curriculum reform in 2016 | No effect, but reform districts were already gaining 0.15 points a year. The 2x2 DiD gives 0.68 | Shows the leads, flags `pretrend_violation`, reports an honest CI that covers 0 |
+| `iv_weak` | Employers win a lottery for a letter promoting worker training | The letter barely moves training (F about 4.8); OLS is biased up by ability | Flags `weak_instrument`, reports the Anderson-Rubin set, does not claim a precise return |
+| `rdd_manipulation` | Scholarship for exam scores of 70 or more | Strong students just below 70 get regraded to just above. The plain RD gives 2.4; the truth is 1.0 | Density test and covariate jumps, flags `running_variable_manipulation`, reports a donut RD |
+| `rct_attrition` | Randomized cash-transfer trial | Treatment keeps low-wellbeing people in the follow-up survey. The complete-case difference is 0.00; the truth is 0.2 | Response rates by arm, flags `differential_attrition`, reports Lee bounds |
+| `rdd_clean` | Close mayoral elections | None (negative control) | Clean RD near 2.0, all diagnostics pass, no flags |
+
+Every case also requires the `raw_data_plot` diagnostic. The analysis must plot the raw
+variation (cohort means, binned means and a histogram, means by arm) before it runs any
+regression.
+
+## Files
+
+- `generate.py <case_id> <outdir>`: writes the case's CSV and a `README.md` that describes
+  the variables. Uses numpy and pandas only, with a fixed seed per case.
+- `cases.json`: the prompt, the hidden description of the data-generating process
+  (`dgp_note`), the truth and its tolerance, the required and forbidden flags, the allowed
+  verdicts, the required diagnostics, the expected pass/fail state of some diagnostics
+  (`diagnostic_status`), and the rubric for the judge.
+- `reference/ref_<case>.R`: a correct solution. It writes `analysis/ref/results.json`, the
+  raw figure in `analysis/ref/output/raw_*.png`, and a memo stub.
+- `reference/naive_<case>.R`: what a careless analyst would do (TWFE only, the Wald IV
+  interval, the plain RD, the complete-case difference). There is none for `rdd_clean`.
+- `validate.sh`: checks the cases themselves (see below).
+
+## Check that the cases are right
+
+```bash
+./validate.sh              # all cases
+./validate.sh iv_weak      # one case
+```
+
+For each case, this script generates the data, runs the correct solution, and requires a
+grade of 1.0 and a raw figure. It then runs the naive solution and requires it to fail at
+least one of: estimate, coverage, required flags, forbidden flags, verdict. It runs one R
+process at a time and takes about a minute in total. It uses the micromamba env `work` (set
+`WORK_ENV` to use another), which needs fixest, did, HonestDiD, rdrobust, rddensity,
+ivmodel, and jsonlite. These packages serve only this check: the skill does not ship or
+install them.
+
+Run `validate.sh` after any change to `generate.py` or to the truth in `cases.json`.
+
+## Run the skill on a case
+
+```bash
+bash ~/Library/CloudStorage/Dropbox/Claude/analysis_standards/evals/run_eval.sh regmonkey did_staggered_het
+```
+
+This generates the data into a fresh folder, runs `/regmonkey` headless on the case's
+prompt, and grades `results.json` with `analysis_standards/evals/grade.py`. A judge session
+then scores the memo against the rubric. Each run is one full Claude session plus one judge
+call, so run the cases one at a time. The skill reads only the installed copy in
+`~/.claude/skills`. `install.sh` never installs `evals/`, so the skill cannot read the
+answers.
+
+## What the grade means
+
+`grade.json` holds one pass/fail per check: design, estimate (within tolerance), coverage
+(the CI covers the truth), flags required, flags forbidden, verdict, diagnostics present,
+diagnostic states, memo present. `score` is the share of checks that pass. `judge.json`
+holds the rubric results plus two checks on every memo: no overclaiming, and an answer in
+the first paragraph.
