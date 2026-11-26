@@ -1,0 +1,17 @@
+# /structural eval ledger
+
+Rules: `analysis_standards/evals/HILLCLIMB.md`.
+
+## Run 1 (2026-11-25/26, skill at fda3f46)
+
+demand_logit_endog 1.0, ddc_rust 1.0 (judge FIRST_PARAGRAPH fail: verdict word in paragraph 2; fixed by the memo.md round-1 rule, see regmonkey ledger), ddc_beta 1.0. Judge rubric 18/18.
+
+## Run 2 (2026-11-26, skill at 0c64de3)
+
+| Case | Score | Failed | Diagnosis | Edit | Prediction | Result |
+|---|---|---|---|---|---|---|
+| ddc_rust | 1.0 | – | rerun after memo.md first-paragraph rule | – | judge FIRST_PARAGRAPH PASS | see end-of-run summary |
+| blp_rc | 0.778 | estimate, param:sigma_price | Estimates correct: alpha −2.113 (truth −2.0), sigma_p 0.793 (truth 0.6, tol 0.35). Failures are eval-side: (1) prompt asks for elasticities, so the skill put the median own elasticity (−2.92) in `main`; the case compared `main` with alpha. (2) The skill named the parameter `sigma_p`; the grader required the exact key `sigma_price`, which a real analysis cannot know. Also hit the 45-min cap mid-robustness (11 specs, 1000 bootstrap draws, two simulate-recover rounds). | EVAL fixes after run 2: grade.py accepts `aliases` per parameter (case-insensitive); blp_rc drops the `main` estimate check and grades alpha and sigma_price (aliases sigma_p, sigma, sigma_alpha); structural EVAL_TIMEOUT 90m. Skill: none (thoroughness is right for real work). | rerun scores 1.0 | pending |
+| merger_logit | 1.0 | – | – | – | – | – |
+| smm_search | 0.0 | no results.json | Timed out at 45 min inside simulate-and-recover: 3 parameter vectors × 200 datasets × 8 starts. The test was informative (lambda poorly recovered when acceptance is low) but the run never reached real-data estimation. SKILL.md asked for "at least 3 datasets" and set no upper scale or ordering. | structural/SKILL.md step 3: start with 3-5 datasets at one vector, 3 starts; expand only for a specific question; first end-to-end estimate + results.json + draft memo before any expanded diagnostic. Eval: structural timeout 90 min. | smm_search produces results.json and passes param checks | pending |
+| blp_rc (regrade) | 1.0 | – | Regraded run-2 output with alias-aware grader: 1.0. | – | – | – |

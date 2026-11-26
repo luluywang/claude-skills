@@ -49,7 +49,7 @@ Mean outcome by period for treated and comparison groups (staggered timing: by a
 | `pretrend_joint_test` | Joint Wald test that all leads are zero (robust estimator). Also look at the lead path, not just the p-value: pre-tests have low power. | p < 0.05, or a clear monotone lead trend even with p > 0.05 |
 | `event_study_plot` | The figure exists and was inspected. Note the lead pattern in words. | — (status passed once produced) |
 | `twfe_vs_robust` | Staggered timing only: difference between TWFE and robust estimate, and the Bacon weight on later-vs-earlier comparisons. | Estimates differ by more than one robust SE, or opposite signs |
-| `honest_did` | Rambachan and Roth (2023) sensitivity: R `HonestDiD::createSensitivityResults_relativeMagnitudes()` (Mbar) or `createSensitivityResults()` (smoothness M). Report the breakdown value: the largest violation under which the CI still excludes zero. Judge it on the first post-period effect (or the average of the first two or three post periods). Bounds compound with each post period, so a long-horizon average always breaks down sooner: report its breakdown, but it does not decide the verdict. | Breakdown Mbar < 1 for the first post-period (or short-horizon) effect |
+| `honest_did` | Rambachan and Roth (2023) sensitivity: R `HonestDiD::createSensitivityResults_relativeMagnitudes()` (Mbar) or `createSensitivityResults()` (smoothness M). Report the breakdown value (the largest violation under which the CI still excludes zero) for the first post-period effect and for the main estimate. This is a sensitivity report, not a pass/fail test: there is no accepted threshold, and with many noisy leads the largest pre-period deviation is mostly noise, so the breakdown value is low even when trends are parallel. Its status is `passed` when reported. It becomes decisive only when `pretrend_joint_test` fails or the leads show a visible trend: then the honest CI is the main interval. | — (report; decisive only with failed pre-trend evidence) |
 | `control_group_choice` | Robust estimate with never-treated vs. not-yet-treated controls. | Estimates differ by more than one SE |
 | `anticipation_check` | Leads just before adoption (t = -1, -2 with base t = -3 or earlier). Required when the policy was announced before it took effect. | Significant leads right before adoption |
 
@@ -76,7 +76,7 @@ adoption?) and few-cluster inference (wild cluster bootstrap) when treated clust
 ## Verdict rules
 
 - `credible`: leads flat (joint test passes and no visible trend), robust estimator stable
-  across control groups, HonestDiD breakdown Mbar ≥ 1 for the short-horizon effect, or not needed. `twfe_heterogeneity_bias`
+  across control groups. The HonestDiD breakdown value is reported in the memo but does not lower the verdict when leads are flat. `twfe_heterogeneity_bias`
   alone does not lower the verdict when the robust estimator is used as main.
 - `fragile`: pre-trend test fails but the honest CI under a stated smoothness bound gives an
   informative interval; or estimates depend on the control group.

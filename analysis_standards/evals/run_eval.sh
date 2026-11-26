@@ -27,7 +27,7 @@ $PY "$EVALS/generate.py" "$CASE" "$WORK/data"
 PROMPT="$($PY -c "import json,sys; c={x['id']:x for x in json.load(open('$CASES'))}['$CASE']; print(c['prompt'])")"
 echo "[run_eval] $SKILL/$CASE in $WORK"
 NOTE="(Eval run: no user is available to answer questions. Do not ask; make reasonable assumptions and log them in PLAN.md.)"
-( cd "$WORK" && OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 timeout "${EVAL_TIMEOUT:-45m}" \
+( cd "$WORK" && OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 timeout "${EVAL_TIMEOUT:-$([ "$SKILL" = structural ] && echo 90m || echo 45m)}" \
     "$CLAUDE_BIN" -p "/$SKILL $PROMPT $NOTE" --dangerously-skip-permissions \
     > "$WORK/transcript.txt" 2>&1 ) || echo "[run_eval] claude exited nonzero or timed out"
 

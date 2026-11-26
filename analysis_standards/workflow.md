@@ -108,6 +108,13 @@ treatment by instrument value for IV; means by arm for an RCT).
 - Run every robustness specification in `PLAN.md`. Report all of them, including the ones
   that look bad.
 - Every table and figure comes from a script. No number is typed by hand.
+- Compare the sampling interval with the spread across the pre-specified specifications.
+  With large samples, sampling error can be much smaller than the effect of choices such
+  as bandwidth, polynomial order, window, or formula. When the specification range is
+  wider than the sampling CI, the reported interval covers both (for example, the union
+  of the specifications' CIs), and the memo says that specification choice, not sampling
+  noise, limits the precision. Never call the narrower sampling CI "the interval to use"
+  when pre-specified specifications land outside it.
 
 ## Phase 4: Diagnostics gate
 

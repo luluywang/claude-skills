@@ -91,6 +91,15 @@ Pass criteria:
   weak identification. Record it now; it will be there in the real data too.
 - The code runs in the time budget for the real data.
 
+Size the test to the question it answers. Start with 3-5 datasets at one parameter vector
+near the expected estimates, from 3 starts each; this should take a small share of the
+time the real estimation will take. Expand (more datasets, more parameter vectors) only
+to answer a specific question the small test raised, such as whether a parameter is
+recovered when it lies in a different region. Get a first end-to-end estimate on the real
+data, with `results.json` and a draft memo, before any expanded diagnostic. A thorough
+diagnostic that leaves no estimate is worse than a complete first pass that names the
+diagnostic still to run.
+
 Record the result as diagnostic `simulate_recover`. If it fails, fix the code or the
 identification argument before touching the real data. A failure here is cheap. The same
 failure found after the counterfactuals is expensive.

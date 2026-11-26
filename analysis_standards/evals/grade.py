@@ -47,8 +47,11 @@ def check(case: dict, res: dict, memo_ok: bool) -> dict:
         lo = float("-inf") if lo is None else lo
         hi = float("inf") if hi is None else hi
         out["coverage"] = lo <= truth["value"] <= hi
+    params = {k.lower(): v for k, v in (res.get("parameters") or {}).items()}
     for name, spec in truth.get("parameters", {}).items():
-        p = (res.get("parameters") or {}).get(name, {})
+        # A real analysis cannot know the eval's parameter names: accept listed aliases.
+        keys = [name] + spec.get("aliases", [])
+        p = next((params[k.lower()] for k in keys if k.lower() in params), {})
         est = p.get("estimate")
         out[f"param:{name}"] = est is not None and abs(est - spec["value"]) <= spec["tol"]
 

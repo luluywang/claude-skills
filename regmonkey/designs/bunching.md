@@ -19,7 +19,9 @@ numbers, or other rules at the same point).
   excess mass b = (observed − counterfactual in the window) / counterfactual density at the
   threshold. For notches, the upper end of the excluded window is pinned where missing mass
   above equals excess mass below. R: `bunching`; Stata: `bunchbounds`, `bunching`.
-- Bootstrap SEs by resampling residuals of the binned fit.
+- Bootstrap SEs by resampling residuals of the binned fit. With large samples these are tiny
+  and the polynomial order, window, and elasticity formula matter more: the reported
+  interval spans the pre-specified specifications (see phase 3 of `workflow.md`).
 - Elasticity: kink e = b / (z* · log((1 − t0)/(1 − t1))). Notches: from the dominated range.
 - Naive comparison: the raw count in the threshold bin vs. its neighbors.
 - Partial identification without parametric counterfactual: Bertanha, McCallum, and Seegert

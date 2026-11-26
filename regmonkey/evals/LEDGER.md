@@ -19,3 +19,20 @@ Run 1 totals: deterministic 7/9 at 1.0 (2 at 0.875, verdict only); judge rubric 
 - regmonkey/evals/cases.json (eval fix): rct_attrition allowed_verdicts += not_credible.
 
 Run 2 plan: rerun did_staggered_het, did_pretrend, rct_attrition, structural/ddc_rust (predictions above), plus the 7 new train cases not yet run.
+
+## Run 2 (2026-11-26, skill at 0c64de3)
+
+| Case | Score | Failed | Diagnosis | Edit | Prediction | Result |
+|---|---|---|---|---|---|---|
+| did_staggered_het | 0.875 | verdict (fragile again) | Round-1 edit followed: skill judged HonestDiD on the adoption-year effect (0.262). Breakdown Mbar 0.5, because relative magnitudes scale by the largest of 8 noisy leads (~0.18). Round-1 prediction FAILED: the problem is the Mbar ≥ 1 gate itself, which the card invented; Rambachan-Roth give no such threshold. With flat leads, noise alone makes the gate fail. | pending (after run 2): did.md — HonestDiD is a required sensitivity report; it lowers the verdict only when pre-trend evidence is weak (joint test fails or visible trend), and then the honest CI becomes main. With flat leads, report breakdown in the memo without lowering the verdict. | did_staggered_het → credible; did_pretrend stays fragile/not_credible; did_clean (holdout) credible | pending |
+| bunching_kink | 1.0 | judge OVERCLAIM + 1 rubric | DGP checked: exact iso-elastic formula gives 0.25 exactly, so the skill's 0.210 reflects ~16% underestimated excess mass (polynomial counterfactual; a known small-sample/specification bias). The overclaim: the bootstrap CI [0.197, 0.240] (sampling noise only, N = 200k) was called "the interval to use" while pre-specified robustness rows reached 0.25. General issue: specification spread larger than sampling CI. | workflow.md phase 3: when the pre-specified specification range is wider than the sampling CI, the reported interval covers both and the memo says choice, not noise, limits precision. bunching.md points to it. | bunching_kink judge OVERCLAIM → PASS; interval covers 0.25 | pending |
+| rct_attrition | 1.0 | 1 rubric (bias direction) | Memo said the direction of complete-case bias cannot be told. Passed the same rubric item in run 1 → run-to-run variation; no edit. | none | – | – |
+
+Run 2 totals (train): deterministic 9/11 at 1.0 (did_staggered_het 0.875, blp_rc 0.778 eval-side), smm_search 0 (timeout, see structural ledger). Judge rubric 49/52 on regmonkey+blp/merger/ddc; overclaim 1 FAIL (bunching). First paragraph: 10/11 PASS (smm had no memo). Round-1 predictions: first-paragraph fix CONFIRMED (did_pretrend, ddc_rust PASS); rct eval fix CONFIRMED; HonestDiD edit FAILED (see above).
+
+## Round 2 edits (2026-11-26)
+
+- regmonkey/designs/did.md: HonestDiD is a sensitivity report with no pass/fail threshold; decisive only when pre-trend evidence fails.
+- analysis_standards/workflow.md + regmonkey/designs/bunching.md: interval must cover specification spread when it exceeds sampling CI.
+- structural/SKILL.md: size simulate-and-recover small first; first end-to-end estimate before expanded diagnostics.
+- Eval fixes: grade.py parameter aliases; structural cases grade parameters directly (no `main` value when parameters exist); structural timeout 90 min.
