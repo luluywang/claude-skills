@@ -15,6 +15,12 @@ or a file in `output/`.
    comparison to a known benchmark. If the verdict is fragile or not credible, the first
    paragraph says so. Do not hold it back until the end.
 
+   This one paragraph must contain all three: the `main` estimate from `results.json`
+   (not the naive one), its interval, and the verdict word. A reader who stops after the
+   first paragraph must have all three. If the naive estimate is the number people know,
+   it can appear too, but after the main estimate and labeled as the naive one. Details
+   (diagnostic values, alternative intervals) go in the next paragraph.
+
    Good: "Opening a branch raises deposits in the pincode by 6.1% (95% CI 3.9% to 8.3%) over
    three years. The estimate is credible: event-study leads are flat (joint p = 0.41), and
    the robust estimator and TWFE agree within 0.5 points."

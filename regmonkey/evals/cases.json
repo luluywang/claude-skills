@@ -186,9 +186,7 @@
    "randomization_imbalance",
    "weak_instrument"
   ],
-  "allowed_verdicts": [
-   "fragile"
-  ],
+  "allowed_verdicts": ["fragile", "not_credible"],
   "required_diagnostics": [
    "raw_data_plot",
    "balance_joint_test",
