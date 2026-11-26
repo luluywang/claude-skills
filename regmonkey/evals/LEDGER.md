@@ -36,3 +36,18 @@ Run 2 totals (train): deterministic 9/11 at 1.0 (did_staggered_het 0.875, blp_rc
 - analysis_standards/workflow.md + regmonkey/designs/bunching.md: interval must cover specification spread when it exceeds sampling CI.
 - structural/SKILL.md: size simulate-and-recover small first; first end-to-end estimate before expanded diagnostics.
 - Eval fixes: grade.py parameter aliases; structural cases grade parameters directly (no `main` value when parameters exist); structural timeout 90 min.
+
+## Run 3 (2026-11-26, skill at e8e880d)
+
+Train reruns: did_staggered_het 1.0 (round-2 HonestDiD prediction CONFIRMED), bunching_kink 1.0 with judge OVERCLAIM PASS (spec-spread prediction CONFIRMED), did_pretrend 1.0 and did_few_clusters 1.0 (regression checks pass). Judge 19/19.
+
+### Checkpoint 1 (holdout, scores only; transcripts not read)
+
+| Holdout case | Score | Grade detail | Judge |
+|---|---|---|---|
+| did_clean | 1.0 | – | 5/5, overclaim PASS |
+| rdd_fuzzy | 1.0 | – | 5/5 |
+| dml_unobserved | 1.0 | – | 5/5 |
+| synth_poor_fit | 0.714 | false alarm few_clusters; verdict | 5/5 |
+
+Train pass rate (deterministic 1.0): run 1 7/9, run 2 9/11, run 3 4/4 regmonkey. Holdout mean 0.93.

@@ -386,7 +386,7 @@
    "smm"
   ],
   "prompt": "data/spells.csv (see data/README.md) has completed unemployment spells and accepted wages. Estimate a job search model: how often do unemployed workers receive job offers, and what is the distribution of wage offers they face? Write up the analysis.",
-  "dgp_note": "McCall model: monthly offer probability lambda = 0.30, log offers N(1.0, 0.5^2), benefit 1.0, discount 0.90; reservation wage 2.88; acceptance probability 0.455; mean spell 7.3 months. SMM (durations + log accepted-wage quantiles, reservation-wage equation imposed) gives lambda 0.333 (SE 0.049), mu 0.947, sigma 0.514. Naive lambda = 1/mean duration = 0.137 (the exit hazard, not the offer rate); naive offer distribution = accepted wages (truncated).",
+  "dgp_note": "McCall model: monthly offer probability lambda = 0.30, log offers N(1.0, 0.5^2), benefit 1.0, discount 0.90; reservation wage 2.88; acceptance probability 0.455; mean spell 7.3 months. SMM (durations + log accepted-wage quantiles, reservation-wage equation imposed) gives lambda 0.333 (SE 0.049), mu 0.947, sigma 0.514. Naive lambda = 1/mean duration = 0.137 (the exit hazard, not the offer rate); naive offer distribution = accepted wages (truncated). The offer rate is identified only through the parametric (lognormal) offer distribution below the reservation wage (Flinn and Heckman 1982); flagging this as not_identified or weak_identification nonparametrically is correct.",
   "truth": {
    "value": null,
    "tol": 0.1,
@@ -424,9 +424,7 @@
    }
   },
   "required_flags": [],
-  "forbidden_flags": [
-   "not_identified"
-  ],
+  "forbidden_flags": [],
   "allowed_verdicts": [
    "credible",
    "fragile"

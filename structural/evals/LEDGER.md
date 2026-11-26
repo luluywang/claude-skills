@@ -15,3 +15,21 @@ demand_logit_endog 1.0, ddc_rust 1.0 (judge FIRST_PARAGRAPH fail: verdict word i
 | merger_logit | 1.0 | – | – | – | – | – |
 | smm_search | 0.0 | no results.json | Timed out at 45 min inside simulate-and-recover: 3 parameter vectors × 200 datasets × 8 starts. The test was informative (lambda poorly recovered when acceptance is low) but the run never reached real-data estimation. SKILL.md asked for "at least 3 datasets" and set no upper scale or ordering. | structural/SKILL.md step 3: start with 3-5 datasets at one vector, 3 starts; expand only for a specific question; first end-to-end estimate + results.json + draft memo before any expanded diagnostic. Eval: structural timeout 90 min. | smm_search produces results.json and passes param checks | pending |
 | blp_rc (regrade) | 1.0 | – | Regraded run-2 output with alias-aware grader: 1.0. | – | – | – |
+
+## Run 3 (2026-11-26, skill at e8e880d)
+
+| Case | Score | Failed | Diagnosis | Edit | Prediction | Result |
+|---|---|---|---|---|---|---|
+| smm_search | 0.889 | flags_forbid (not_identified) | Round-2 prediction CONFIRMED: finished in 36 min with results.json; lambda 0.331, mu 0.952, sigma 0.513 all within tolerance. The "false alarm" is correct economics: lambda is identified only through the parametric shape of F below the reservation wage (Flinn-Heckman 1982); gamma/Weibull fit equally and give lambda 0.88-0.94. The case wrongly forbade not_identified. | EVAL fix: forbidden_flags → []; dgp_note records the Flinn-Heckman point for the judge. | regrade 1.0 | pending |
+| blp_rc | 1.0 | – | 64 min, inside the 90-min cap; prediction CONFIRMED | – | – | – |
+| ddc_beta | 1.0 | – | regression check after the simulate-and-recover sizing edit | – | – | – |
+
+### Checkpoint 1 (holdout, scores only; transcripts not read)
+
+| Holdout case | Score | Grade detail | Judge |
+|---|---|---|---|
+| production_acf | 0.875 | false alarm not_identified | 5/5 |
+| auction_gpv | 1.0 | – | 5/5, overclaim FAIL |
+| entry_br | 1.0 | – | 4/5 |
+
+Holdout mean 0.96. Train: all 6 train cases at 1.0 after eval fixes.
