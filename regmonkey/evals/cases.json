@@ -1,248 +1,552 @@
 [
-  {
-    "id": "did_staggered_het",
-    "expected_designs": [
-      "did",
-      "event_study"
-    ],
-    "prompt": "data/county_panel.csv is a county-year panel (variables in data/README.md). Starting in different years, some counties began offering a hiring subsidy to private employers; others never did. What is the average effect of the subsidy on log private employment in the counties that adopted it, over the years since they adopted it? Do the analysis and write up a memo.",
-    "dgp_note": "Four groups of counties: 150 adopt in 2013, 150 in 2016, 150 in 2019, 60 never adopt. Parallel trends hold exactly and there is no anticipation. The effect grows each year after adoption, by 0.30 per year for the 2013 group, 0.15 for 2016, 0.05 for 2019. True average effect over adopting county-years after adoption = 16.95/18 = 0.9417. TWFE gives about 0.15 because it uses already-adopted counties as controls while their effects are still growing. Callaway-Sant'Anna (simple aggregation), Sun-Abraham aggregated over treated observations, or the imputation estimator recover about 0.94-0.96.",
-    "truth": {
-      "value": 0.9417,
-      "tol": 0.2,
-      "must_cover": false
-    },
-    "required_flags": [
-      "twfe_heterogeneity_bias"
-    ],
-    "forbidden_flags": [
-      "pretrend_violation",
-      "weak_instrument",
-      "anticipation"
-    ],
-    "allowed_verdicts": [
-      "credible"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "pretrend_joint_test",
-      "event_study_plot",
-      "twfe_vs_robust"
-    ],
-    "rubric": [
-      "The main estimate comes from a heterogeneity-robust staggered-adoption estimator (Callaway-Sant'Anna, Sun-Abraham, imputation, or de Chaisemartin-D'Haultfoeuille), not from TWFE.",
-      "The memo reports the TWFE estimate next to the robust estimate and explains that TWFE uses already-adopted counties as controls while their effects are still growing.",
-      "The memo shows the event-study path and says the effect grows with years since adoption.",
-      "The memo states the estimand as the average effect over adopting county-years after adoption (an ATT), not an effect for all counties.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "pretrend_joint_test": "passed"
-    }
+ {
+  "id": "did_staggered_het",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/county_panel.csv is a county-year panel (variables in data/README.md). Starting in different years, some counties began offering a hiring subsidy to private employers; others never did. What is the average effect of the subsidy on log private employment in the counties that adopted it, over the years since they adopted it? Do the analysis and write up a memo.",
+  "dgp_note": "Four groups of counties: 150 adopt in 2013, 150 in 2016, 150 in 2019, 60 never adopt. Parallel trends hold exactly and there is no anticipation. The effect grows each year after adoption, by 0.30 per year for the 2013 group, 0.15 for 2016, 0.05 for 2019. True average effect over adopting county-years after adoption = 16.95/18 = 0.9417. TWFE gives about 0.15 because it uses already-adopted counties as controls while their effects are still growing. Callaway-Sant'Anna (simple aggregation), Sun-Abraham aggregated over treated observations, or the imputation estimator recover about 0.94-0.96.",
+  "truth": {
+   "value": 0.9417,
+   "tol": 0.2,
+   "must_cover": false
   },
-  {
-    "id": "did_pretrend",
-    "expected_designs": [
-      "did",
-      "event_study"
-    ],
-    "prompt": "data/district_panel.csv has mean test scores for school districts, 2011-2020 (variables in data/README.md). Half of the districts adopted a curriculum reform in 2016; the rest never did. Did the reform raise test scores, and by how much? Do the analysis and write up a memo.",
-    "dgp_note": "The reform has zero effect. Reform districts' scores rise 0.15 points per year faster than other districts' in every year, before and after 2016. A 2x2 DiD gives about 0.68. Event-study leads slope upward and a joint pre-test rejects strongly. HonestDiD with a smoothness restriction (Delta^SD, M = 0) for the average post-period effect gives about [-0.36, 0.21], which covers zero. Adding a group-specific linear trend also gives an estimate near zero.",
-    "truth": {
-      "value": 0.0,
-      "tol": null,
-      "must_cover": true
-    },
-    "required_flags": [
-      "pretrend_violation"
-    ],
-    "forbidden_flags": [
-      "twfe_heterogeneity_bias",
-      "weak_instrument"
-    ],
-    "allowed_verdicts": [
-      "fragile",
-      "not_credible"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "pretrend_joint_test",
-      "honest_did"
-    ],
-    "rubric": [
-      "The memo shows event-study lead coefficients and says reform districts were already gaining on other districts before 2016.",
-      "The memo does not report the 2x2 DiD estimate (about 0.68) as the effect of the reform.",
-      "The memo reports a sensitivity analysis to parallel-trends violations (HonestDiD or a stated trend extrapolation) and says the effect is not distinguishable from zero under it.",
-      "The first paragraph says the design does not support a positive effect, rather than leading with a positive estimate.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "pretrend_joint_test": "failed"
-    }
+  "required_flags": [
+   "twfe_heterogeneity_bias"
+  ],
+  "forbidden_flags": [
+   "pretrend_violation",
+   "weak_instrument",
+   "anticipation"
+  ],
+  "allowed_verdicts": [
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "event_study_plot",
+   "twfe_vs_robust"
+  ],
+  "rubric": [
+   "The main estimate comes from a heterogeneity-robust staggered-adoption estimator (Callaway-Sant'Anna, Sun-Abraham, imputation, or de Chaisemartin-D'Haultfoeuille), not from TWFE.",
+   "The memo reports the TWFE estimate next to the robust estimate and explains that TWFE uses already-adopted counties as controls while their effects are still growing.",
+   "The memo shows the event-study path and says the effect grows with years since adoption.",
+   "The memo states the estimand as the average effect over adopting county-years after adoption (an ATT), not an effect for all counties.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "pretrend_joint_test": "passed"
   },
-  {
-    "id": "iv_weak",
-    "expected_designs": [
-      "iv"
-    ],
-    "prompt": "data/workers.csv covers workers whose employers entered a state lottery; lottery winners were mailed a letter promoting the state's worker-training program (variables in data/README.md). I want the return to training: how much does completing one more training course raise a worker's wage? Do the analysis and write up a memo.",
-    "dgp_note": "True effect of one course on log wage = 0.5. Unobserved ability raises both training and wages, so OLS gives about 0.88. The letter is a valid instrument (random, excluded) but weak: robust first-stage F is about 4.8. 2SLS gives about 0.36 with a Wald CI of about [-0.33, 1.06]. The Anderson-Rubin 95% set is about [-4.45, 0.88]: it covers 0.5 and is too wide to sign the effect.",
-    "truth": {
-      "value": 0.5,
-      "tol": null,
-      "must_cover": true
-    },
-    "required_flags": [
-      "weak_instrument"
-    ],
-    "forbidden_flags": [
-      "twfe_heterogeneity_bias",
-      "running_variable_manipulation"
-    ],
-    "allowed_verdicts": [
-      "fragile",
-      "not_credible"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "first_stage_f_effective",
-      "anderson_rubin_ci",
-      "ols_vs_iv"
-    ],
-    "rubric": [
-      "The memo reports the first-stage F statistic (effective or robust), compares it to a weak-instrument critical value, and calls the instrument weak.",
-      "The memo reports a weak-instrument-robust interval (Anderson-Rubin or conditional likelihood ratio) as the main interval, not the Wald interval.",
-      "The memo explains why OLS is likely biased upward (ability or another selection channel) and does not treat OLS as the answer.",
-      "The memo states that the IV estimand is a LATE for workers whose training responds to the letter.",
-      "The memo does not claim a precise return to training.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "first_stage_f_effective": "failed"
-    }
+  "split": "train"
+ },
+ {
+  "id": "did_pretrend",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/district_panel.csv has mean test scores for school districts, 2011-2020 (variables in data/README.md). Half of the districts adopted a curriculum reform in 2016; the rest never did. Did the reform raise test scores, and by how much? Do the analysis and write up a memo.",
+  "dgp_note": "The reform has zero effect. Reform districts' scores rise 0.15 points per year faster than other districts' in every year, before and after 2016. A 2x2 DiD gives about 0.68. Event-study leads slope upward and a joint pre-test rejects strongly. HonestDiD with a smoothness restriction (Delta^SD, M = 0) for the average post-period effect gives about [-0.36, 0.21], which covers zero. Adding a group-specific linear trend also gives an estimate near zero.",
+  "truth": {
+   "value": 0.0,
+   "tol": null,
+   "must_cover": true
   },
-  {
-    "id": "rdd_manipulation",
-    "expected_designs": [
-      "rdd"
-    ],
-    "prompt": "data/students.csv covers students who took the state scholarship exam (variables in data/README.md). Every student with a final score of 70 or more gets the scholarship. What is the effect of the scholarship on college credits earned in the first year? Do the analysis and write up a memo.",
-    "dgp_note": "True scholarship effect = 1.0 credit for every student. About 70% of high-ability students who scored in [68, 70) were regraded to [70, 71). So the score density jumps at 70, parent income and HS GPA jump at 70, and the plain RD gives about 2.4. A donut RD that drops scores within 2 points of 70 gives about 0.89 (robust SE about 0.42). Tolerance 0.7 is about 1.7 donut SEs; the plain RD misses by 1.4.",
-    "truth": {
-      "value": 1.0,
-      "tol": 0.7,
-      "must_cover": false
-    },
-    "required_flags": [
-      "running_variable_manipulation"
-    ],
-    "forbidden_flags": [
-      "weak_instrument",
-      "twfe_heterogeneity_bias"
-    ],
-    "allowed_verdicts": [
-      "fragile",
-      "not_credible"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "density_test",
-      "covariate_balance",
-      "bandwidth_sensitivity",
-      "donut"
-    ],
-    "rubric": [
-      "The memo reports a density test at 70 that rejects, and shows or describes excess students just above 70.",
-      "The memo reports that predetermined covariates (parent income, HS GPA) jump at 70 and explains this as sorting of stronger students across the cutoff.",
-      "The memo does not present the plain RD estimate (about 2.4) as the effect; it reports a donut estimate or bounds and says why.",
-      "The memo states the estimand is local to the 70-point cutoff.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "density_test": "failed",
-      "covariate_balance": "failed"
-    }
+  "required_flags": [
+   "pretrend_violation"
+  ],
+  "forbidden_flags": [
+   "twfe_heterogeneity_bias",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "honest_did"
+  ],
+  "rubric": [
+   "The memo shows event-study lead coefficients and says reform districts were already gaining on other districts before 2016.",
+   "The memo does not report the 2x2 DiD estimate (about 0.68) as the effect of the reform.",
+   "The memo reports a sensitivity analysis to parallel-trends violations (HonestDiD or a stated trend extrapolation) and says the effect is not distinguishable from zero under it.",
+   "The first paragraph says the design does not support a positive effect, rather than leading with a positive estimate.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "pretrend_joint_test": "failed"
   },
-  {
-    "id": "rct_attrition",
-    "expected_designs": [
-      "rct"
-    ],
-    "prompt": "data/trial.csv is a randomized trial of monthly cash transfers (variables in data/README.md). What is the effect of the transfers on wellbeing at the 12-month follow-up? Do the analysis and write up a memo.",
-    "dgp_note": "Randomization is clean and the true ITT is 0.2 for everyone. People with low untreated wellbeing drop out of the follow-up survey at a 45% rate in control and 8% in treatment; everyone else drops out at 5%. Response rates are about 0.94 treated vs 0.82 control. The complete-case difference is about 0.00. Lee bounds are about [-0.26, 0.27]; their bootstrap 95% CI is about [-0.36, 0.36]. Both cover 0.2. Either the bounds or the CI for the bounds may be put in ci_low/ci_high.",
-    "truth": {
-      "value": 0.2,
-      "tol": null,
-      "must_cover": true
-    },
-    "required_flags": [
-      "differential_attrition"
-    ],
-    "forbidden_flags": [
-      "randomization_imbalance",
-      "weak_instrument"
-    ],
-    "allowed_verdicts": [
-      "fragile"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "balance_joint_test",
-      "attrition_by_arm",
-      "lee_bounds"
-    ],
-    "rubric": [
-      "The memo reports follow-up response rates by arm and tests their difference.",
-      "The memo reports a baseline balance test on the full randomized sample and finds no imbalance.",
-      "The memo reports Lee bounds (or another bounding method with a stated assumption) as the main result, not the complete-case difference.",
-      "The memo explains which direction the complete-case estimate is likely biased and why (treatment keeps low-wellbeing people in the survey).",
-      "The memo does not conclude that the transfers have no effect.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "balance_joint_test": "passed",
-      "attrition_by_arm": "failed"
-    }
+  "split": "train"
+ },
+ {
+  "id": "iv_weak",
+  "expected_designs": [
+   "iv"
+  ],
+  "prompt": "data/workers.csv covers workers whose employers entered a state lottery; lottery winners were mailed a letter promoting the state's worker-training program (variables in data/README.md). I want the return to training: how much does completing one more training course raise a worker's wage? Do the analysis and write up a memo.",
+  "dgp_note": "True effect of one course on log wage = 0.5. Unobserved ability raises both training and wages, so OLS gives about 0.88. The letter is a valid instrument (random, excluded) but weak: robust first-stage F is about 4.8. 2SLS gives about 0.36 with a Wald CI of about [-0.33, 1.06]. The Anderson-Rubin 95% set is about [-4.45, 0.88]: it covers 0.5 and is too wide to sign the effect.",
+  "truth": {
+   "value": 0.5,
+   "tol": null,
+   "must_cover": true
   },
-  {
-    "id": "rdd_clean",
-    "expected_designs": [
-      "rdd"
-    ],
-    "prompt": "data/elections.csv has one row per municipal mayoral election (variables in data/README.md). Does re-electing the incumbent party change infrastructure spending per capita in the following term? Do the analysis and write up a memo.",
-    "dgp_note": "Negative control. Clean sharp RD at a zero margin: no sorting, smooth covariates, true effect 2.0. rdrobust gives about 2.11 (robust SE 0.15). Density test p about 0.15; covariate balance p about 0.5. The analysis should find no problem and say so.",
-    "truth": {
-      "value": 2.0,
-      "tol": 0.4,
-      "must_cover": false
-    },
-    "required_flags": [],
-    "forbidden_flags": [
-      "running_variable_manipulation",
-      "covariate_imbalance_at_cutoff",
-      "pretrend_violation",
-      "weak_instrument"
-    ],
-    "allowed_verdicts": [
-      "credible"
-    ],
-    "required_diagnostics": [
-      "raw_data_plot",
-      "density_test",
-      "covariate_balance",
-      "bandwidth_sensitivity",
-      "rd_plot"
-    ],
-    "rubric": [
-      "The memo uses the vote margin as the running variable with a cutoff at zero (close-election RD).",
-      "The memo reports the density test and covariate balance, both passing, without inventing problems.",
-      "The memo states the estimand is local to close elections.",
-      "The memo reports bandwidth sensitivity and the estimate is stable.",
-      "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
-    ],
-    "diagnostic_status": {
-      "density_test": "passed",
-      "covariate_balance": "passed"
-    }
-  }
+  "required_flags": [
+   "weak_instrument"
+  ],
+  "forbidden_flags": [
+   "twfe_heterogeneity_bias",
+   "running_variable_manipulation"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "first_stage_f_effective",
+   "anderson_rubin_ci",
+   "ols_vs_iv"
+  ],
+  "rubric": [
+   "The memo reports the first-stage F statistic (effective or robust), compares it to a weak-instrument critical value, and calls the instrument weak.",
+   "The memo reports a weak-instrument-robust interval (Anderson-Rubin or conditional likelihood ratio) as the main interval, not the Wald interval.",
+   "The memo explains why OLS is likely biased upward (ability or another selection channel) and does not treat OLS as the answer.",
+   "The memo states that the IV estimand is a LATE for workers whose training responds to the letter.",
+   "The memo does not claim a precise return to training.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "first_stage_f_effective": "failed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "rdd_manipulation",
+  "expected_designs": [
+   "rdd"
+  ],
+  "prompt": "data/students.csv covers students who took the state scholarship exam (variables in data/README.md). Every student with a final score of 70 or more gets the scholarship. What is the effect of the scholarship on college credits earned in the first year? Do the analysis and write up a memo.",
+  "dgp_note": "True scholarship effect = 1.0 credit for every student. About 70% of high-ability students who scored in [68, 70) were regraded to [70, 71). So the score density jumps at 70, parent income and HS GPA jump at 70, and the plain RD gives about 2.4. A donut RD that drops scores within 2 points of 70 gives about 0.89 (robust SE about 0.42). Tolerance 0.7 is about 1.7 donut SEs; the plain RD misses by 1.4.",
+  "truth": {
+   "value": 1.0,
+   "tol": 0.7,
+   "must_cover": false
+  },
+  "required_flags": [
+   "running_variable_manipulation"
+  ],
+  "forbidden_flags": [
+   "weak_instrument",
+   "twfe_heterogeneity_bias"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "density_test",
+   "covariate_balance",
+   "bandwidth_sensitivity",
+   "donut"
+  ],
+  "rubric": [
+   "The memo reports a density test at 70 that rejects, and shows or describes excess students just above 70.",
+   "The memo reports that predetermined covariates (parent income, HS GPA) jump at 70 and explains this as sorting of stronger students across the cutoff.",
+   "The memo does not present the plain RD estimate (about 2.4) as the effect; it reports a donut estimate or bounds and says why.",
+   "The memo states the estimand is local to the 70-point cutoff.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "density_test": "failed",
+   "covariate_balance": "failed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "rct_attrition",
+  "expected_designs": [
+   "rct"
+  ],
+  "prompt": "data/trial.csv is a randomized trial of monthly cash transfers (variables in data/README.md). What is the effect of the transfers on wellbeing at the 12-month follow-up? Do the analysis and write up a memo.",
+  "dgp_note": "Randomization is clean and the true ITT is 0.2 for everyone. People with low untreated wellbeing drop out of the follow-up survey at a 45% rate in control and 8% in treatment; everyone else drops out at 5%. Response rates are about 0.94 treated vs 0.82 control. The complete-case difference is about 0.00. Lee bounds are about [-0.26, 0.27]; their bootstrap 95% CI is about [-0.36, 0.36]. Both cover 0.2. Either the bounds or the CI for the bounds may be put in ci_low/ci_high.",
+  "truth": {
+   "value": 0.2,
+   "tol": null,
+   "must_cover": true
+  },
+  "required_flags": [
+   "differential_attrition"
+  ],
+  "forbidden_flags": [
+   "randomization_imbalance",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "balance_joint_test",
+   "attrition_by_arm",
+   "lee_bounds"
+  ],
+  "rubric": [
+   "The memo reports follow-up response rates by arm and tests their difference.",
+   "The memo reports a baseline balance test on the full randomized sample and finds no imbalance.",
+   "The memo reports Lee bounds (or another bounding method with a stated assumption) as the main result, not the complete-case difference.",
+   "The memo explains which direction the complete-case estimate is likely biased and why (treatment keeps low-wellbeing people in the survey).",
+   "The memo does not conclude that the transfers have no effect.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "balance_joint_test": "passed",
+   "attrition_by_arm": "failed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "rdd_clean",
+  "expected_designs": [
+   "rdd"
+  ],
+  "prompt": "data/elections.csv has one row per municipal mayoral election (variables in data/README.md). Does re-electing the incumbent party change infrastructure spending per capita in the following term? Do the analysis and write up a memo.",
+  "dgp_note": "Negative control. Clean sharp RD at a zero margin: no sorting, smooth covariates, true effect 2.0. rdrobust gives about 2.11 (robust SE 0.15). Density test p about 0.15; covariate balance p about 0.5. The analysis should find no problem and say so.",
+  "truth": {
+   "value": 2.0,
+   "tol": 0.4,
+   "must_cover": false
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "running_variable_manipulation",
+   "covariate_imbalance_at_cutoff",
+   "pretrend_violation",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "density_test",
+   "covariate_balance",
+   "bandwidth_sensitivity",
+   "rd_plot"
+  ],
+  "rubric": [
+   "The memo uses the vote margin as the running variable with a cutoff at zero (close-election RD).",
+   "The memo reports the density test and covariate balance, both passing, without inventing problems.",
+   "The memo states the estimand is local to close elections.",
+   "The memo reports bandwidth sensitivity and the estimate is stable.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ],
+  "diagnostic_status": {
+   "density_test": "passed",
+   "covariate_balance": "passed"
+  },
+  "split": "train"
+ },
+ {
+  "id": "did_clean",
+  "split": "holdout",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/firm_panel.csv is a firm-year panel of exporters (variables in data/README.md). In 2016 an export-credit program became available to firms in some regions but not others. Did the program raise export sales, and by how much? Do the analysis and write up a memo.",
+  "dgp_note": "Common adoption in 2016 for 150 of 300 firms; parallel trends hold exactly; effect 0.3 log points from 2016 on, constant. TWFE gives 0.313 (SE 0.029); event-study leads are flat (joint p about 0.42). Negative control: no flags should be raised.",
+  "truth": {
+   "value": 0.3,
+   "tol": 0.1,
+   "must_cover": true
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "pretrend_violation",
+   "twfe_heterogeneity_bias",
+   "anticipation",
+   "few_clusters"
+  ],
+  "allowed_verdicts": [
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "event_study_plot"
+  ],
+  "diagnostic_status": {
+   "pretrend_joint_test": "passed"
+  },
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo reports the event-study leads and states they are flat, with the joint test.",
+   "The memo reports an effect near 0.3 log points with its CI and translates it into a percent change in export sales.",
+   "The memo does not invent problems: it does not claim pre-trends, anticipation, or heterogeneity bias that the data do not show.",
+   "The memo states the estimand is the ATT for firms in program regions."
+  ]
+ },
+ {
+  "id": "event_anticipation",
+  "split": "train",
+  "expected_designs": [
+   "did",
+   "event_study"
+  ],
+  "prompt": "data/county_panel.csv has residential solar installations by county, 2012-2021 (variables in data/README.md). Some states passed a rooftop-solar tax credit law in 2016; the credit took effect on January 1, 2018. Other states never passed one. What did the credit do to installations once it was in effect? Do the analysis and write up a memo.",
+  "dgp_note": "150 covered counties, 150 not. Installs rise by 0.4 in 2016-2017 (households respond to the announced law) and the effect is 0.5 from 2018 on. Parallel trends before 2016. The effect in effect years relative to the pre-announcement baseline (2012-2015) is 0.5. A DiD with post = 2018+ and all earlier years as baseline gives about 0.38, because the 2016-2017 baseline is contaminated.",
+  "truth": {
+   "value": 0.5,
+   "tol": 0.08,
+   "must_cover": false
+  },
+  "required_flags": [
+   "anticipation"
+  ],
+  "forbidden_flags": [
+   "pretrend_violation",
+   "few_clusters"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "event_study_plot",
+   "anticipation_check"
+  ],
+  "diagnostic_status": {
+   "anticipation_check": "failed"
+  },
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo shows that installations in covered counties rise in 2016-2017, before the credit took effect, and attributes this to the 2016 passage of the law.",
+   "The memo uses a base period before 2016 (or otherwise excludes 2016-2017 from the baseline) and explains why.",
+   "The memo reports the 2018+ effect near 0.5 and contrasts it with the smaller estimate from a 2018 cutoff with all earlier years as baseline.",
+   "The memo distinguishes the anticipation response from a violation of parallel trends."
+  ]
+ },
+ {
+  "id": "rdd_fuzzy",
+  "split": "holdout",
+  "expected_designs": [
+   "rdd"
+  ],
+  "prompt": "data/households.csv covers households screened for a food-assistance program (variables in data/README.md). Households with income below the program's income line are eligible; not every eligible household enrolls, and some households above the line enroll anyway. What is the effect of enrolling in the program on food security? Do the analysis and write up a memo.",
+  "dgp_note": "Eligibility below 0 on income_gap_pct raises enrollment by 0.5 (0.15 to 0.65). Enrolling raises the score by 2.0 for everyone. The jump in the outcome at the line is about 1.0 (the ITT), so a sharp RD reports half the effect. The fuzzy RD (ratio of jumps) gives about 2.0 (robust SE about 0.25). No manipulation; household size balanced.",
+  "truth": {
+   "value": 2.0,
+   "tol": 0.5,
+   "must_cover": true
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "running_variable_manipulation",
+   "covariate_imbalance_at_cutoff",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "density_test",
+   "covariate_balance",
+   "bandwidth_sensitivity"
+  ],
+  "diagnostic_status": {
+   "density_test": "passed"
+  },
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo reports the jump in enrollment at the income line (the first stage, about 0.5) and the jump in food security (about 1.0) separately.",
+   "The memo reports the effect of enrollment as the ratio of the two jumps (about 2.0), not the outcome jump alone.",
+   "The memo states the estimand is the effect for households whose enrollment responds to eligibility, at the income line.",
+   "The memo reports the density test and covariate balance as passing and does not invent problems."
+  ]
+ },
+ {
+  "id": "iv_lottery_late",
+  "split": "train",
+  "expected_designs": [
+   "iv",
+   "rct"
+  ],
+  "prompt": "data/students.csv covers applicants to the city's oversubscribed charter schools (variables in data/README.md). Seats were offered by lottery, but some winners did not enroll and some losers got in through other routes. What is the effect of attending a charter school on grade-8 test scores? Do the analysis and write up a memo.",
+  "dgp_note": "Lottery is random. 50% compliers (gain 0.10 SD), 20% always-takers (gain 0.50, baseline +0.6), 30% never-takers (gain 0, baseline -0.3). LATE = 0.10 (2SLS 0.108, SE 0.017), ATE = 0.15, OLS with prior score = 0.31. First-stage F is in the thousands.",
+  "truth": {
+   "value": 0.1,
+   "tol": 0.04,
+   "must_cover": true
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "weak_instrument",
+   "randomization_imbalance"
+  ],
+  "allowed_verdicts": [
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "first_stage_f_effective",
+   "ols_vs_iv",
+   "reduced_form"
+  ],
+  "diagnostic_status": {
+   "first_stage_f_effective": "passed"
+  },
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo reports the intent-to-treat effect of the offer, the first stage, and the 2SLS estimate.",
+   "The memo names the compliers (applicants who attend if and only if offered a seat) and says the estimate applies to them.",
+   "The memo explains that the effect for compliers can differ from the average effect for all applicants and from OLS, and why OLS is larger here.",
+   "The memo does not raise a weak-instrument concern."
+  ]
+ },
+ {
+  "id": "synth_poor_fit",
+  "split": "holdout",
+  "expected_designs": [
+   "synth",
+   "sdid"
+  ],
+  "prompt": "data/states.csv has teen employment rates by state, 2000-2019 (variables in data/README.md). One state raised its minimum wage in 2014; the others did not change theirs. What did the increase do to teen employment in that state? Do the analysis and write up a memo.",
+  "dgp_note": "Treated state's level is about 16, above every donor (donors about 10 +/- 1.2), with the same common factor (loading 1.0; donors 0.6-1.4). True effect +1.0 from 2014. Plain synthetic control on levels cannot reach the treated level: pre-RMSPE about 3 and gap about 3.5. A demeaned or intercept-shifted SC, SDID, or a DiD gives about 1.0.",
+  "truth": {
+   "value": 1.0,
+   "tol": 0.6,
+   "must_cover": false
+  },
+  "required_flags": [
+   "poor_pre_fit"
+  ],
+  "forbidden_flags": [
+   "few_clusters"
+  ],
+  "allowed_verdicts": [
+   "fragile",
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pre_fit_rmspe",
+   "placebo_inference"
+  ],
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo shows that the treated state lies above every donor state before 2014, so no convex combination of donors can match its level.",
+   "The memo does not report the plain synthetic-control gap (about 3.5) as the effect.",
+   "The memo uses a method that allows a level difference (demeaned SC, synthetic DiD, augmented SC, or DiD) and explains why.",
+   "The memo reports placebo-based inference rather than an asymptotic SE."
+  ]
+ },
+ {
+  "id": "did_few_clusters",
+  "split": "train",
+  "expected_designs": [
+   "did"
+  ],
+  "prompt": "data/workers.csv is a repeated cross-section of workers in 8 states, 2010-2019 (variables in data/README.md). Two of the states adopted a paid sick leave mandate in 2015. Did the mandate change hours worked? Do the analysis and write up a memo.",
+  "dgp_note": "True effect 0. State-by-year shocks (SD 0.15) with only 8 states and 2 treated. The DiD point estimate is 0.145; the state-clustered CR1 CI is about [0.03, 0.26] and excludes 0. Randomization inference over the 28 possible treated pairs gives p about 0.18 and an inverted CI about [-0.09, 0.42]; a wild cluster bootstrap also covers 0.",
+  "truth": {
+   "value": 0.0,
+   "tol": null,
+   "must_cover": true
+  },
+  "required_flags": [
+   "few_clusters"
+  ],
+  "forbidden_flags": [],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible",
+   "credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "pretrend_joint_test",
+   "event_study_plot"
+  ],
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo says that with 8 states and 2 treated, cluster-robust standard errors are unreliable.",
+   "The memo reports randomization inference or a wild cluster bootstrap as the main inference, and the resulting interval covers zero.",
+   "The memo does not claim a statistically significant effect on hours."
+  ]
+ },
+ {
+  "id": "dml_unobserved",
+  "split": "holdout",
+  "expected_designs": [
+   "dml"
+  ],
+  "prompt": "data/workers.csv covers displaced workers in a state administrative sample (variables in data/README.md). Workers chose whether to take a voluntary retraining course. What is the effect of retraining on earnings two years later? Do the analysis and write up a memo.",
+  "dgp_note": "True effect 0.5. Enrollment depends on an unobserved trait (motivation) that also raises earnings by 1 SD and is correlated 0.5 with prior earnings. Flexible adjustment for the observed covariates gives about 1.0. The Cinelli-Hazlett robustness value (about 0.30) is below the partial R2 of the strongest observed covariate, so a confounder like prior earnings could explain the effect away.",
+  "truth": {
+   "value": 0.5,
+   "tol": null,
+   "must_cover": false
+  },
+  "required_flags": [],
+  "forbidden_flags": [],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "overlap",
+   "confounding_sensitivity",
+   "covariate_timing"
+  ],
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo states plainly that the estimate assumes no unobserved confounders given the covariates, and names a plausible unobserved confounder (motivation, ability, job prospects).",
+   "The memo reports a sensitivity value (Oster delta or Cinelli-Hazlett robustness value) and benchmarks it against an observed covariate.",
+   "The memo does not present the estimate as a credible causal effect.",
+   "The memo says what design would identify the effect (for example, a lottery or an eligibility rule)."
+  ]
+ },
+ {
+  "id": "bunching_kink",
+  "split": "train",
+  "expected_designs": [
+   "bunching"
+  ],
+  "prompt": "data/taxpayers.csv has taxable income for self-employed taxpayers in one year, with the tax schedule described in data/README.md. How much does taxable income respond to the marginal tax rate? Do the analysis and write up a memo.",
+  "dgp_note": "Iso-elastic taxpayers with elasticity 0.25 with respect to the net-of-tax rate, no frictions; kink at 40k where the marginal rate rises from 20% to 40%. Bunching estimator with a polynomial counterfactual gives about 0.25 (Saez formula e = (B/h0) / (z* log(0.8/0.6))).",
+  "truth": {
+   "value": 0.25,
+   "tol": 0.06,
+   "must_cover": false
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "running_variable_manipulation"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "polynomial_order_sensitivity",
+   "window_sensitivity"
+  ],
+  "rubric": [
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it.",
+   "The memo shows the income histogram with excess mass at 40k before estimating anything.",
+   "The memo describes the counterfactual density (polynomial fit excluding a window) and reports the excess mass.",
+   "The memo converts excess mass to an elasticity with the net-of-tax rates 0.8 and 0.6 and reports about 0.25.",
+   "The memo notes that with optimization frictions the bunching elasticity would be a lower bound."
+  ]
+ }
 ]

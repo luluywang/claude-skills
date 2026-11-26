@@ -26,8 +26,10 @@ $PY "$EVALS/generate.py" "$CASE" "$WORK/data"
 
 PROMPT="$($PY -c "import json,sys; c={x['id']:x for x in json.load(open('$CASES'))}['$CASE']; print(c['prompt'])")"
 echo "[run_eval] $SKILL/$CASE in $WORK"
-( cd "$WORK" && "$CLAUDE_BIN" -p "/$SKILL $PROMPT" --permission-mode bypassPermissions \
-    > "$WORK/transcript.txt" 2>&1 ) || echo "[run_eval] claude exited nonzero"
+NOTE="(Eval run: no user is available to answer questions. Do not ask; make reasonable assumptions and log them in PLAN.md.)"
+( cd "$WORK" && OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 timeout "${EVAL_TIMEOUT:-45m}" \
+    "$CLAUDE_BIN" -p "/$SKILL $PROMPT $NOTE" --dangerously-skip-permissions \
+    > "$WORK/transcript.txt" 2>&1 ) || echo "[run_eval] claude exited nonzero or timed out"
 
 $PY "$HERE/grade.py" "$CASES" "$CASE" "$WORK" > /dev/null
 
@@ -41,7 +43,7 @@ print(t.replace("{case_id}", c["id"]).replace("{dgp_note}", c["dgp_note"])
        .replace("{rubric}", "\n".join(f"- {r}" for r in c.get("rubric", []))))
 EOF
 )"
-( cd "$WORK" && "$CLAUDE_BIN" -p "$JUDGE" --permission-mode bypassPermissions \
+( cd "$WORK" && timeout 15m "$CLAUDE_BIN" -p "$JUDGE" --dangerously-skip-permissions \
     > "$WORK/judge.json" 2>&1 ) || echo "[run_eval] judge exited nonzero"
 
 echo "[run_eval] grade: $($PY -c "import json; print(json.load(open('$WORK/grade.json'))['score'])")"

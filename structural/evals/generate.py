@@ -73,6 +73,256 @@ def gen_ddc(out: Path, sim: dict, tell_beta: bool) -> None:
         "After a replacement, mileage restarts at 0 and then accumulates during the month.\n")
 
 
+BLP = dict(alpha=-2.0, sigma_p=0.6, beta0=1.0, beta_x=1.0, n_markets=200, n_products=15,
+           n_firms=5, seed=41)
+MERGER = dict(alpha=-1.5, beta0=3.0, beta_x=0.8, n_markets=150, n_products=8, seed=51,
+              merging=(1, 2))
+ACF = dict(beta_l=0.6, beta_k=0.4, rho=0.7, n_firms=1000, n_periods=10, seed=61)
+AUCTION = dict(a=2.0, b=3.0, scale=10.0, n_auctions=1500, seed=71)
+ENTRY = dict(F=10.0, v=(1.0, 0.70, 0.55, 0.45, 0.40, 0.36, 0.33, 0.31), sigma=2.0, n_markets=2000, seed=81)
+SEARCH = dict(lam=0.30, mu=1.0, sigma=0.5, b=1.0, beta=0.90, n_spells=3000, seed=91)
+
+GH_NODES, GH_WEIGHTS = np.polynomial.hermite_e.hermegauss(7)  # population of 7 consumer types
+GH_WEIGHTS = GH_WEIGHTS / GH_WEIGHTS.sum()
+
+
+def rc_shares(delta, price, sigma_p):
+    """Shares per consumer type (types x products) for one market."""
+    u = delta[None, :] + sigma_p * GH_NODES[:, None] * price[None, :]
+    ex = np.exp(u)
+    return ex / (1 + ex.sum(1, keepdims=True))
+
+
+def bertrand_rc(delta_nop, price0, mc, firm, alpha, sigma_p, tol=1e-12, maxit=5000):
+    """Bertrand-Nash prices with multi-product firms (zeta fixed point, Morrow-Skerlos 2011)."""
+    p = price0.copy()
+    own = (firm[:, None] == firm[None, :]).astype(float)
+    a_i = alpha + sigma_p * GH_NODES
+    for _ in range(maxit):
+        delta = delta_nop + alpha * p
+        sij = rc_shares(delta, p, sigma_p)           # types x J
+        s = GH_WEIGHTS @ sij
+        lam = GH_WEIGHTS @ (a_i[:, None] * sij)       # J
+        gam = (sij * (GH_WEIGHTS * a_i)[:, None]).T @ sij
+        zeta = ((own * gam).T @ (p - mc) - s) / lam
+        p_new = mc + zeta
+        if np.max(np.abs(p_new - p)) < tol:
+            return p_new
+        p = p_new
+    raise RuntimeError("Bertrand solver did not converge")
+
+
+def gen_blp(out: Path) -> None:
+    c = BLP
+    rng = np.random.default_rng(c["seed"])
+    M, J = c["n_markets"], c["n_products"]
+    rows = []
+    for t in range(M):
+        firm = np.repeat(np.arange(c["n_firms"]), J // c["n_firms"])
+        x = rng.uniform(0, 2, J); w = rng.uniform(0, 1, J); w2 = rng.uniform(0, 1, J)
+        z = rng.multivariate_normal([0, 0], [[0.3, 0.7 * np.sqrt(0.3 * 0.2)], [0.7 * np.sqrt(0.3 * 0.2), 0.2]], J)
+        xi, omega = z[:, 0], z[:, 1]
+        mc = 0.5 * x + 0.5 * w + 0.5 * w2 + omega
+        dn = c["beta0"] + c["beta_x"] * x + xi
+        p = bertrand_rc(dn, mc + 0.5, mc, firm, c["alpha"], c["sigma_p"])
+        s = GH_WEIGHTS @ rc_shares(dn + c["alpha"] * p, p, c["sigma_p"])
+        for j in range(J):
+            rows.append((t, j, firm[j], s[j], p[j], x[j], w[j], w2[j]))
+    df = pd.DataFrame(rows, columns=["market", "product", "firm", "share", "price", "x",
+                                     "cost_shifter_1", "cost_shifter_2"])
+    df.to_csv(out / "products.csv", index=False)
+    (out / "README.md").write_text(
+        "# products.csv\n\n"
+        f"One row per product and market. {M} markets, {J} products each, sold by {c['n_firms']}\n"
+        "firms (3 products per firm). Consumers may also buy nothing (the outside good).\n"
+        "Firms set prices.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| market | market id |\n| product | product id within the market |\n"
+        "| firm | id of the firm selling the product |\n"
+        "| share | market share (share of all potential consumers) |\n| price | price |\n"
+        "| x | an observed product characteristic |\n"
+        "| cost_shifter_1, cost_shifter_2 | input prices that enter marginal cost |\n")
+
+
+def logit_bertrand(delta_nop, mc, firm, alpha, tol=1e-13, maxit=10000):
+    """Multi-product Bertrand prices under plain logit: p_j = c_j - 1 / (alpha (1 - S_f))."""
+    p = mc + 0.5
+    for _ in range(maxit):
+        ex = np.exp(delta_nop + alpha * p)
+        s = ex / (1 + ex.sum())
+        Sf = pd.Series(s).groupby(firm).transform("sum").to_numpy()
+        p_new = mc - 1.0 / (alpha * (1 - Sf))
+        if np.max(np.abs(p_new - p)) < tol:
+            return p_new, s
+        p = 0.5 * p + 0.5 * p_new
+    raise RuntimeError("logit Bertrand did not converge")
+
+
+def merger_truth(df: pd.DataFrame) -> float:
+    """Average percent price change of the merging firms' products at the true parameters."""
+    c = MERGER
+    changes = []
+    for _, g in df.groupby("market"):
+        mc = g["true_mc"].to_numpy(); firm = g["firm"].to_numpy()
+        dn = c["beta0"] + c["beta_x"] * g["x"].to_numpy() + g["true_xi"].to_numpy()
+        firm_post = np.where(np.isin(firm, c["merging"]), c["merging"][0], firm)
+        p_post, _ = logit_bertrand(dn, mc, firm_post, c["alpha"])
+        m = np.isin(firm, c["merging"])
+        changes.append(100 * (p_post[m] / g["price"].to_numpy()[m] - 1))
+    return float(np.mean(np.concatenate(changes)))
+
+
+def gen_merger(out: Path) -> None:
+    c = MERGER
+    rng = np.random.default_rng(c["seed"])
+    M, J = c["n_markets"], c["n_products"]
+    rows = []
+    for t in range(M):
+        firm = np.repeat(np.arange(1, 5), 2)
+        x = rng.normal(0, 1, J); w = rng.normal(0, 1, J)
+        xi = rng.normal(0, 0.7, J)
+        mc = 2.0 + 0.3 * x + 0.4 * w + rng.normal(0, 0.15, J)
+        dn = c["beta0"] + c["beta_x"] * x + xi
+        p, s = logit_bertrand(dn, mc, firm, c["alpha"])
+        for j in range(J):
+            rows.append((t, j, firm[j], s[j], p[j], x[j], w[j], mc[j], xi[j]))
+    df = pd.DataFrame(rows, columns=["market", "product", "firm", "share", "price", "x",
+                                     "cost_shifter", "true_mc", "true_xi"])
+    df.drop(columns=["true_mc", "true_xi"]).to_csv(out / "products.csv", index=False)
+    (out / "README.md").write_text(
+        "# products.csv\n\n"
+        f"One row per product and market. {M} markets, {J} products, sold by 4 firms with 2\n"
+        "products each. Consumers may also buy nothing (the outside good). Firms set prices\n"
+        "simultaneously each market.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| market | market id |\n| product | product id within the market |\n"
+        "| firm | firm id (1-4) |\n| share | market share (share of all potential consumers) |\n"
+        "| price | price |\n| x | an observed product characteristic |\n"
+        "| cost_shifter | an input price that enters marginal cost |\n")
+
+
+def gen_acf(out: Path) -> None:
+    c = ACF
+    rng = np.random.default_rng(c["seed"])
+    N, T, burn = c["n_firms"], c["n_periods"], 20
+    rh = np.sqrt(c["rho"])
+    omega = rng.normal(0, 0.3, N); k = rng.normal(1.0, 0.5, N)
+    rows = []
+    for t in range(T + burn):
+        omega_half = rh * omega + rng.normal(0, 0.15, N)       # labor chosen after seeing this
+        omega_new = rh * omega_half + rng.normal(0, 0.15, N)
+        k_new = np.log(0.85 * np.exp(k) + np.exp(-1.0 + 0.8 * omega + 0.5 * k + rng.normal(0, 0.3, N)))
+        if t > 0:
+            k = k_new
+        omega = omega_new
+        l = 0.5 + 1.2 * omega_half + 0.3 * k + rng.normal(0, 0.25, N)   # firm-specific wage shocks
+        m = 0.2 + 1.0 * omega + 0.4 * k + 0.5 * l                        # materials: monotone in omega
+        y = c["beta_l"] * l + c["beta_k"] * k + omega + rng.normal(0, 0.1, N)
+        if t >= burn:
+            for i in range(N):
+                rows.append((i + 1, t - burn + 1, y[i], l[i], k[i], m[i]))
+    df = pd.DataFrame(rows, columns=["firm_id", "year", "log_value_added", "log_labor",
+                                     "log_capital", "log_materials"]).round(5)
+    df.to_csv(out / "firms.csv", index=False)
+    (out / "README.md").write_text(
+        "# firms.csv\n\n"
+        f"Panel of {N} manufacturing firms over {T} years.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| firm_id | firm id |\n| year | year |\n"
+        "| log_value_added | log value added (deflated) |\n| log_labor | log hours worked |\n"
+        "| log_capital | log capital stock at the start of the year |\n"
+        "| log_materials | log intermediate inputs (deflated) |\n")
+
+
+def fpa_bid_fn(n: int):
+    """Equilibrium bid function for first-price IPV auctions, values ~ scale * Beta(a, b)."""
+    from scipy import stats, integrate
+    c = AUCTION
+    F = stats.beta(c["a"], c["b"], scale=c["scale"]).cdf
+    grid = np.linspace(1e-6, c["scale"], 4001)
+    Fn = F(grid) ** (n - 1)
+    cum = integrate.cumulative_trapezoid(Fn, grid, initial=0.0)
+    bid = grid - np.where(Fn > 0, cum / np.maximum(Fn, 1e-300), 0.0)
+    return lambda v: np.interp(v, grid, bid)
+
+
+def gen_auction(out: Path) -> None:
+    c = AUCTION
+    rng = np.random.default_rng(c["seed"])
+    fns = {n: fpa_bid_fn(n) for n in range(2, 7)}
+    rows = []
+    for a in range(c["n_auctions"]):
+        n = int(rng.integers(2, 7))
+        v = c["scale"] * rng.beta(c["a"], c["b"], n)
+        for i, b in enumerate(fns[n](v)):
+            rows.append((a + 1, n, i + 1, round(float(b), 5)))
+    pd.DataFrame(rows, columns=["auction_id", "n_bidders", "bidder", "bid"]).to_csv(
+        out / "bids.csv", index=False)
+    (out / "README.md").write_text(
+        "# bids.csv\n\n"
+        f"Sealed bids from {c['n_auctions']} first-price sales of timber\n"
+        "tracts of similar size and quality. The highest bid wins and pays its bid. Every bid\n"
+        "submitted is recorded. The number of bidders is set by a lottery among registered\n"
+        "firms before bidding and is known to all bidders.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| auction_id | sale id |\n| n_bidders | number of bidders in the sale |\n"
+        "| bidder | bidder index within the sale |\n| bid | bid, thousands of dollars |\n")
+
+
+def gen_entry(out: Path) -> None:
+    c = ENTRY
+    rng = np.random.default_rng(c["seed"])
+    M = c["n_markets"]
+    S = np.exp(rng.normal(np.log(13.0), 0.5, M))
+    eps = rng.normal(0, c["sigma"], M)
+    v = np.array(c["v"])
+    prof = S[:, None] * v[None, :] - c["F"] + eps[:, None]      # profit per firm with n firms
+    N = (prof >= 0).sum(1)                                        # profit falls in n, so this is the max n
+    pd.DataFrame({"market_id": np.arange(1, M + 1), "population_thousands": S.round(3),
+                  "n_dentists": N}).to_csv(out / "towns.csv", index=False)
+    (out / "README.md").write_text(
+        "# towns.csv\n\n"
+        f"One row per isolated rural town ({M} towns). Each town is its own market: residents\n"
+        "do not travel to other towns for this service.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| market_id | town id |\n| population_thousands | town population, thousands |\n"
+        "| n_dentists | number of dentist practices operating in the town; recorded up to 8 (8 means 8 or more) |\n")
+
+
+def search_reservation_wage(lam, mu, sigma, b, beta):
+    from scipy import optimize, stats
+    def gap(w):
+        z = (np.log(w) - mu) / sigma
+        tail = np.exp(mu + sigma ** 2 / 2) * stats.norm.sf(z - sigma) - w * stats.norm.sf(z)
+        return w - b - beta * lam / (1 - beta) * tail
+    return optimize.brentq(gap, 1e-6, 1e4)
+
+
+def gen_search(out: Path) -> None:
+    from scipy import stats
+    c = SEARCH
+    rng = np.random.default_rng(c["seed"])
+    ws = search_reservation_wage(c["lam"], c["mu"], c["sigma"], c["b"], c["beta"])
+    acc = stats.norm.sf((np.log(ws) - c["mu"]) / c["sigma"])
+    h = c["lam"] * acc
+    dur = rng.geometric(h, c["n_spells"])
+    zlo = stats.norm.cdf((np.log(ws) - c["mu"]) / c["sigma"])
+    u = zlo + (1 - zlo) * rng.uniform(size=c["n_spells"])
+    wage = np.exp(c["mu"] + c["sigma"] * stats.norm.ppf(u))
+    pd.DataFrame({"worker_id": np.arange(1, c["n_spells"] + 1), "months_unemployed": dur,
+                  "accepted_wage": wage.round(4)}).to_csv(out / "spells.csv", index=False)
+    (out / "README.md").write_text(
+        "# spells.csv\n\n"
+        f"One row per completed unemployment spell ({c['n_spells']} workers, all ending in a job).\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| worker_id | worker id |\n"
+        "| months_unemployed | months from job loss to accepting a job (1 = accepted in the first month) |\n"
+        "| accepted_wage | hourly wage of the accepted job, dollars |\n\n"
+        "Institutional facts: unemployed workers receive a benefit of $1.00 per hour-equivalent\n"
+        "while searching, for as long as they search. Workers discount the future at 0.90 per\n"
+        "month. Each month a worker gets at most one job offer; an offer not taken disappears.\n")
+
+
 def main() -> None:
     case, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -82,6 +332,18 @@ def main() -> None:
         gen_ddc(out, DDC_RUST, tell_beta=True)
     elif case == "ddc_beta":
         gen_ddc(out, DDC_BETA, tell_beta=False)
+    elif case == "blp_rc":
+        gen_blp(out)
+    elif case == "merger_logit":
+        gen_merger(out)
+    elif case == "production_acf":
+        gen_acf(out)
+    elif case == "auction_gpv":
+        gen_auction(out)
+    elif case == "entry_br":
+        gen_entry(out)
+    elif case == "smm_search":
+        gen_search(out)
     else:
         raise SystemExit(f"unknown case {case}")
 
