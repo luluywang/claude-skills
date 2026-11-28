@@ -28,7 +28,7 @@ Each rule below has a stable ID (`R-*`), a `Priority` tag (`high` rules also app
 | R-200WORD | New/rewritten paragraphs ≤200 words / 10 sentences | standard | auto-fix | apply, proposal |
 | R-SURGICAL | Surgical tasks touch only what the user requested | standard | block | apply |
 | R-RHETQ | No body-prose rhetorical questions | standard | block | apply, proposal |
-| R-THROAT-CLEAR | Paragraph openers state what we do, a fact about a literature, or a fact about the model or setting; no topics, moves, instructions, or truisms | high | block | apply, proposal |
+| R-THROAT-CLEAR | Paragraph openers state what we do, a fact about a literature, or a fact about the model or setting; no topics, moves, instructions, truisms, or static setup facts that the paragraph then uses (lead with the action verb) | high | block | apply, proposal |
 | R-TEASER | No pseudo-aphoristic clefts that name a difficulty/insight without the fact | high | block | apply, proposal |
 | R-IS-THAT | No claim hidden behind "is ... that": label frames (`The third result is that`) or stand-in nouns (`X is a mixture that one price cannot undo`) | standard | flag | apply, proposal |
 | R-AGAINST | No "X is the Y against which [clause]" backdrop/benchmark framing | high | block | apply, proposal |
@@ -440,6 +440,18 @@ Any sentence in body prose ending in `?` → rewrite as an assertion. Economics 
 1. **What we do**, naming the object, data, or method: `We measure pass-through in a panel of online retailers.` / `We use two identification strategies, based on bunching and on a comparison of closely related goods above and below the \rupee2,000 cutoff.`
 2. **A fact about a literature**: `\citet{Holmes1989} shows that a firm in oligopoly should charge less where rivals are strong.`
 3. **A fact about the model or the setting**: `Fees on UPI can also affect retail prices and thus the distribution of welfare across consumers.`
+
+**Lead with the action.** When the paragraph's point is something we do with a fact (estimate, compare, measure, exploit, test), the opener says what we do, with that verb as its main verb. The fact comes second, as the reason the action works. Kind 3 is for a paragraph whose point is the fact itself, with the rest of the paragraph supporting it. It is not for a setup fact that the paragraph then puts to use.
+
+**Static setting openers block.** A setting fact whose main verb is a state verb (*is*, *applies*, *depends*, *varies*, *differs*), often balanced as `X is A, but Y is B`, fails when the next sentences explain what we do with it. The balanced shape reads as a thesis but tells the reader neither the action nor the payoff.
+
+| Static opener | Action opener |
+|---|---|
+| `The fee rule is national, but each acquirer applies it.` | `We may be able to exploit staggered pass-through of the MDR at the acquirer level.` |
+| `Acquirers differ in when they start charging.` | `We compare merchants of the same size under acquirers that start charging on different dates.` |
+| `RuPay credit usage was zero before launch.` (then: so we use X) | `We use differences in acquirer start dates to compare each pincode with itself before and after the fee.` |
+
+**Test:** read the paragraph's second and third sentences. If they say what we do with the opener's fact, the opener fails. Rewrite it as that action, with a verb that names what we do.
 
 **The test:** does the opener name this paper's object (its setting, data, method, model, or a cited paper)? If it only names a topic, announces a move, instructs the reader, or states a general truism, it fails. "Could it be true or false?" is not enough: a truism is true and still fails.
 
