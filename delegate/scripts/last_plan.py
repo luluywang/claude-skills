@@ -7,6 +7,12 @@ Two sources, newest wins:
   2. ExitPlanMode tool_use blocks in ~/.claude/projects/**/*.jsonl transcripts.
      The plan text is embedded in `input.plan`, so it survives the file's deletion.
 
+Plans written by delegated `claude -p` runs (read-only runs use plan mode) are
+skipped, from both sources: plan files end in -of-<session id>.md, transcripts are
+named <session id>.jsonl, and every delegate run records
+its session id in $DELEGATE_RUNS/*/meta.env. Without this, a delegated read-only
+Claude run would become "the last plan".
+
 With --repo, plans authored in that working directory are preferred over newer
 plans from unrelated projects; pass --any-repo to disable that.
 """
@@ -27,9 +33,26 @@ def _utc(ts):
         return None
 
 
+def delegate_sessions():
+    """Session ids of all delegate runs, read from each run's meta.env."""
+    runs = os.environ.get("DELEGATE_RUNS", os.path.expanduser("~/.claude/delegate-runs"))
+    ids = set()
+    for m in glob.glob(os.path.join(runs, "*", "meta.env")):
+        try:
+            for line in open(m):
+                if line.startswith("SESSION="):
+                    ids.add(line.strip().split("=", 1)[1])
+        except OSError:
+            continue
+    return ids
+
+
 def from_plans_dir(plans_dir):
     out = []
+    skip = delegate_sessions()
     for p in glob.glob(os.path.join(plans_dir, "*.md")):
+        if any(os.path.basename(p).endswith(f"-of-{sid}.md") for sid in skip):
+            continue
         try:
             st = os.stat(p)
             text = open(p, errors="replace").read()
@@ -49,7 +72,10 @@ def from_plans_dir(plans_dir):
 
 def from_transcripts(projects_dir):
     out = []
+    skip = delegate_sessions()
     for f in glob.glob(os.path.join(projects_dir, "**", "*.jsonl"), recursive=True):
+        if os.path.basename(f)[: -len(".jsonl")] in skip:
+            continue
         try:
             fh = open(f, errors="replace")
         except OSError:

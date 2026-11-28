@@ -30,3 +30,5 @@
 
 - 2026-11-26: Asana get_task_stories with ~50 task_ids silently caps each thread at 10 comments ("up to 10 each" in the summary line), whatever `limit` says. Batches of about 8 tasks with limit 100 returned full threads; check the summary line before trusting a batch.
 - 2026-11-26: A stray `cat > file` with no input inside a chained shell command waited on stdin until the 120 s timeout. Write helper scripts with the Write tool, not chained heredocs.
+
+- 2026-11-28: Adding `claude -p` to /delegate. I tried `--settings '{"plansDirectory": "<rundir>"}'` to keep plan-mode files out of `~/.claude/plans`; Claude Code silently ignores a plansDirectory outside the project root and writes to the default folder. I first misread a combined `ls` output as success. Check each location separately.

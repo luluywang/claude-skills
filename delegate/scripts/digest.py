@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Collapse a Codex/Cursor/agy JSONL event stream into a compact progress digest.
+"""Collapse a Codex/Cursor/Claude/agy JSONL event stream into a compact progress digest.
 
-Reads events.jsonl (codex `item.completed` / cursor `tool_call` / agy `step_update`
-shapes) and
+Reads events.jsonl (codex `item.completed` / cursor `tool_call` / claude `tool_use`
+inside `assistant` messages / agy `step_update` shapes) and
 prints one line per meaningful action. Thinking deltas are dropped -- they are the
 bulk of the stream and none of the signal.
 """
@@ -67,14 +67,24 @@ def parse(path, root=None):
                     for c in it.get("changes") or []:
                         lines.append(("edit", f"{c.get('kind','change')} {rel(c.get('path','?'))}"))
 
-            # --- cursor ---
+            # --- cursor and claude (claude -p shares cursor's stream-json shape) ---
             elif t == "system" and e.get("subtype") == "init":
-                agent, session = "cursor", e.get("session_id")
+                agent = "claude" if "claude_code_version" in e else "cursor"
+                session = e.get("session_id")
                 markers.append(len(lines))
             elif t == "assistant":
                 for c in (e.get("message") or {}).get("content") or []:
                     if c.get("type") == "text" and c.get("text", "").strip():
                         lines.append(("msg", c["text"]))
+                    elif c.get("type") == "tool_use":  # claude only
+                        args = c.get("input") or {}
+                        name = c.get("name", "?")
+                        if "command" in args:
+                            lines.append(("cmd", truncate(args["command"], 100)))
+                        elif "file_path" in args and name in ("Edit", "Write", "NotebookEdit"):
+                            lines.append(("edit", f"{name} {rel(args['file_path'])}"))
+                        else:
+                            lines.append(("tool", truncate(name, 60)))
             elif t == "tool_call" and e.get("subtype") == "completed":
                 tc = e.get("tool_call") or {}
                 # Real calls are dict-valued *ToolCall keys; siblings like toolCallId
@@ -96,6 +106,12 @@ def parse(path, root=None):
                 for k, v in u.items():
                     if isinstance(v, int):
                         usage[k] = usage.get(k, 0) + v
+                if isinstance(e.get("total_cost_usd"), (int, float)):  # claude
+                    usage["cost_usd"] = round(usage.get("cost_usd", 0) + e["total_cost_usd"], 4)
+                # claude: tool calls the permission mode refused. The agent keeps
+                # going without them, so they are the silent failure to show.
+                for d in e.get("permission_denials") or []:
+                    lines.append(("fail", truncate(f"denied {d.get('tool_name', '?')}: {d.get('tool_input', '')}", 200)))
                 if e.get("is_error"):
                     lines.append(("fail", truncate(e.get("result", "error"), 200)))
 

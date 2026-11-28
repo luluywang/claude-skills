@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Dispatch a delegated agent (codex | cursor | agy) as a background process that
+# Dispatch a delegated agent (codex | cursor | claude | agy) as a background process that
 # streams JSONL events to a run directory, so the orchestrator can watch progress,
 # intervene early, and resume with corrections instead of restarting.
 #
-#   delegate.sh start  <codex|cursor|agy> <repo> [--read-only] [--shell]
+#   delegate.sh start  <codex|cursor|claude|agy> <repo> [--read-only] [--shell]
 #                      [--model M] [--effort E] [--plan last|<file>] [<prompt>]
 #   delegate.sh watch  <rundir> [--tail N] [--full]
 #   delegate.sh say    <rundir> [--wait [timeout_s]] [--model M] [--effort E] <prompt>
@@ -19,6 +19,8 @@
 # turns. gpt-6-sol needs Codex CLI 0.156.0 or newer; gpt-6-astra needs 0.154.0.
 # agy (Antigravity CLI) runs default to gemini-4-argon-medium (env DELEGATE_AGY_MODEL);
 # the effort level is part of the slug (-low/-medium/-high), so pick it via --model.
+# claude (Claude Code, `claude -p`) uses the CLI's default model unless --model or
+# env DELEGATE_CLAUDE_MODEL is set (aliases like sonnet/opus/haiku work).
 #
 # Run state lives in $DELEGATE_RUNS (default ~/.claude/delegate-runs/<agent>-<ts>).
 set -uo pipefail
@@ -36,6 +38,24 @@ STANDARDS="${DELEGATE_STANDARDS:-$HOME/.claude/skills/writing_standards}"
 mkdir -p "$RUNS" && RUNS="$(cd "$RUNS" && pwd)"
 
 die() { echo "delegate: $*" >&2; exit 1; }
+
+# claude is often not on PATH in non-interactive shells; the installer puts it here.
+CLAUDE_BIN="$(command -v claude || echo "$HOME/.local/bin/claude")"
+
+# Fill CFLAGS with the flags `start` and `say` share for claude.
+# stream-json under -p requires --verbose. Permission modes: write = acceptEdits
+# (edits auto-approve; shell commands only where the user's allow rules permit),
+# --shell = auto (a classifier approves safe commands), read = plan. Plan mode saves
+# a plan file in ~/.claude/plans (plansDirectory only accepts a folder inside the
+# repo); last_plan.py skips it by session id so it never becomes `--plan last`.
+claude_flags() {
+  local mode="$1" shell="$2" model="$3" effort="$4" pm=acceptEdits
+  [ "$shell" = 1 ] && pm=auto
+  [ "$mode" = read ] && pm=plan
+  CFLAGS=(-p --output-format stream-json --verbose --permission-mode "$pm")
+  [ -n "$model" ] && CFLAGS+=(--model "$model")
+  [ -n "$effort" ] && CFLAGS+=(--effort "$effort")
+}
 
 # Wrap a plan document into an executable instruction. The plan is a spec, not a
 # brief: the delegate executes it and reports rather than redesigning it.
@@ -66,7 +86,7 @@ EOF
   printf '%s' "$1"
 }
 
-# --- session id: codex emits thread.started, cursor system/init, agy init --------
+# --- session id: codex emits thread.started, cursor/claude system, agy init -------
 sid_of() {
   local ev="$1"
   [ -s "$ev" ] || return 1
@@ -106,6 +126,8 @@ cmd_start() {
   elif [ "$agent" = agy ]; then
     model="${model:-${DELEGATE_AGY_MODEL:-gemini-4-argon-medium}}"
     [ -d "$STANDARDS" ] || die "writing standards not found: $STANDARDS"
+  elif [ "$agent" = claude ]; then
+    model="${model:-${DELEGATE_CLAUDE_MODEL:-}}"
   fi
   local prompt="$*"
   [ -d "$repo" ] || die "no such repo: $repo"
@@ -192,12 +214,17 @@ print("%s (%s): %s  [cwd=%s]" % (d["source"], d["match"], d["title"] or "?", d["
       ( cd "$repo" && exec agy "${aflags[@]}" -p "$prompt" \
           < /dev/null > "$ev" 2> "$err" ) &
       ;;
-    *) die "unknown agent: $agent (want codex|cursor|agy)";;
+    claude)
+      claude_flags "$mode" "$shell" "$model" "$effort"
+      ( cd "$repo" && exec "$CLAUDE_BIN" "${CFLAGS[@]}" "$prompt" \
+          < /dev/null > "$ev" 2> "$err" ) &
+      ;;
+    *) die "unknown agent: $agent (want codex|cursor|claude|agy)";;
   esac
   local pid=$!
 
   { echo "AGENT=$agent"; echo "REPO=$repo"; echo "PID=$pid"; echo "MODE=$mode"
-    echo "MODEL=$model"; echo "EFFORT=$effort"; } > "$run/meta.env"
+    echo "MODEL=$model"; echo "EFFORT=$effort"; echo "SHELL_OK=$shell"; } > "$run/meta.env"
   [ "$mode" = write ] && echo "$pid" > "$lock"
 
   # Wait briefly for the session id -- it lands on the very first event.
@@ -219,7 +246,7 @@ print("%s (%s): %s  [cwd=%s]" % (d["source"], d["match"], d["title"] or "?", d["
 load() {
   local run="$1"
   [ -d "$run" ] || die "no such rundir: $run"
-  MODEL="" EFFORT=""   # absent from meta.env of runs predating model selection
+  MODEL="" EFFORT="" SHELL_OK=0   # absent from meta.env of older runs
   # shellcheck disable=SC1091
   . "$run/meta.env"
 }
@@ -312,6 +339,11 @@ cmd_say() {
       ( cd "$REPO" && exec cursor-agent "${rflags[@]}" "$prompt" \
           < /dev/null >> "$ev" 2>> "$err" ) &
       ;;
+    claude)
+      claude_flags "$MODE" "$SHELL_OK" "$MODEL" "$EFFORT"
+      ( cd "$REPO" && exec "$CLAUDE_BIN" "${CFLAGS[@]}" --resume "$sid" "$prompt" \
+          < /dev/null >> "$ev" 2>> "$err" ) &
+      ;;
     agy)
       local aflags=(--output-format stream-json --conversation "$sid" --add-dir "$STANDARDS")
       [ -n "$MODEL" ] && aflags+=(--model "$MODEL")
@@ -354,7 +386,7 @@ cmd_plan() { python3 "$LASTPLAN" "$@"; }
 [ $# -ge 1 ] || die "usage: delegate.sh {start|watch|say|reply|wait|stop|sid|plan} ..."
 sub="$1"; shift
 case "$sub" in
-  start) [ $# -ge 3 ] || die "start <codex|cursor|agy> <repo> [--read-only] [--shell] [--model M] [--effort E] [--plan last|<file>] [<prompt>]"; cmd_start "$@";;
+  start) [ $# -ge 3 ] || die "start <codex|cursor|claude|agy> <repo> [--read-only] [--shell] [--model M] [--effort E] [--plan last|<file>] [<prompt>]"; cmd_start "$@";;
   plan)  cmd_plan "$@";;
   watch) [ $# -ge 1 ] || die "watch <rundir>"; cmd_watch "$@";;
   say)   [ $# -ge 2 ] || die "say <rundir> [--wait [timeout_s]] [--model M] [--effort E] <prompt>"; cmd_say "$@";;

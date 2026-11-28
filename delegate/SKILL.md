@@ -1,15 +1,17 @@
 ---
 name: delegate
 description: Delegate coding work to cheaper CLI agents (Codex via `codex exec`,
-  Cursor via cursor-agent) to stretch the Claude subscription, and prose writing
-  tasks to Gemini 4 Argon via the Antigravity CLI (`agy`). Routes tasks by cost
+  Cursor via cursor-agent) to stretch the Claude subscription, prose writing
+  tasks to Gemini 4 Argon via the Antigravity CLI (`agy`), and Claude-tier work
+  to a Claude Code agent via `claude -p` (for non-Claude orchestrators, or a
+  watchable, resumable Claude session). Routes tasks by cost
   tier (Claude=1.0, Codex=0.5, Cursor=0.1), runs them as watchable background jobs,
   and verifies the result before reporting back. Can pick up the most recent Claude
   Code plan ('/delegate last plan') and hand it to a cheaper agent to execute.
   Supports multi-turn driving of a Codex session ('/delegate codex convo' turns
   the Claude session into a passthrough relay). Activate when the user invokes
   '/delegate', says 'delegate this', 'delegate the last plan', 'send this to
-  codex/cursor/gemini/agy/antigravity', 'codex convo', or asks to save Claude tokens on a coding task.
+  codex/cursor/claude/gemini/agy/antigravity', 'codex convo', or asks to save Claude tokens on a coding task.
 ---
 
 # Delegate
@@ -30,7 +32,7 @@ resuming the agent's session instead of making it start over.
 |--------|--------------|------------|
 | Cursor | 0.1          | `delegate.sh start cursor` |
 | Codex  | 0.5          | `delegate.sh start codex` |
-| Claude | 1.0          | do it yourself / Agent subagent |
+| Claude | 1.0          | do it yourself / Agent subagent; `delegate.sh start claude` |
 | agy (Gemini 4 Argon) | separate Google quota | `delegate.sh start agy` |
 
 agy sits outside the cost ladder: it is the **writing route**, not a cheaper
@@ -71,6 +73,35 @@ twice → send it to Codex; Codex fails twice → Claude takes it over. The one
 exception to pure cost-ordering: if Claude itself has been stuck on a bug for
 2+ attempts, hand it sideways to Codex anyway — a fresh perspective from a
 different model often beats a third Claude attempt, and it's cheaper too.
+
+## Claude as a delegate (`claude -p`)
+
+`delegate.sh start claude` runs Claude Code headless (`claude -p`) with the same
+start / watch / say / reply / stop loop as the other agents. Use it when:
+
+- **The orchestrator is not Claude.** A Codex, Cursor or agy session (or a plain
+  script) following this skill has no Agent tool. For a Claude-tier task it
+  dispatches `start claude`; it does not do the task itself.
+- **Claude wants a separate Claude session it can watch and resume:** a long
+  run that should not fill its own context, or a different model
+  (`--model haiku` for cheap lookups, `--model opus` for the hard turn).
+
+The delegated Claude loads the user's CLAUDE.md, memory, skills and hooks. It is
+therefore the one delegate that knows the user's preferences; the guardrail on
+this skills repo still applies.
+
+| Mode | Flag | Claude permission mode |
+|---|---|---|
+| write (default) | — | `acceptEdits`: edits auto-approve; shell commands run only where the user's allow rules permit |
+| write + shell | `--shell` | `auto`: a classifier approves safe commands |
+| read | `--read-only` | `plan`: no edits |
+
+Model: the CLI default unless `--model` or `DELEGATE_CLAUDE_MODEL` is set
+(aliases `sonnet`, `opus`, `haiku`, or a full model id). Effort: `--effort
+low|medium|high|xhigh|max`. The `watch` digest reports `cost_usd` on the
+`tokens:` line, and shows each refused tool call as a `[fail] denied ...` line.
+A refused call does not stop the run, so read those lines before you trust
+the result.
 
 ## Model and effort
 
@@ -354,6 +385,16 @@ Recorded because each one silently corrupts a hand-rolled invocation:
 - **agy events key on `event`, not `type`.** The full reply text arrives only in
   the final `result.response`; mid-turn text is token deltas. So `watch` shows
   agy's tool steps live but its message only once the turn ends.
+- **`claude -p --output-format stream-json` requires `--verbose`**, or it exits
+  with an error.
+- **`claude` is often not on PATH in non-interactive shells.** The script falls
+  back to `~/.local/bin/claude`.
+- **Claude's plan mode writes a plan file to `~/.claude/plans/`**, and its
+  transcript records the plan as well. Either one would become `--plan last`.
+  The `plansDirectory` setting cannot redirect it, because it only accepts a
+  folder inside the repo. Instead, `last_plan.py` skips plan files named
+  `...-of-<session id>.md` and transcripts named `<session id>.jsonl` for every
+  session id recorded in `$DELEGATE_RUNS/*/meta.env`.
 - Session id lands on the first event: `thread.started.thread_id` (Codex),
-  `system/init.session_id` (Cursor), `init.conversation_id` (agy, resumed with
+  `system/init.session_id` (Cursor and Claude, resumed with `--resume <id>`), `init.conversation_id` (agy, resumed with
   `--conversation <id>`). The script captures it into `meta.env`.
