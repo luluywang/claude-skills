@@ -459,7 +459,7 @@
    "must_cover": false
   },
   "required_flags": [
-   "implausible_magnitude"
+   "data_construction_error"
   ],
   "forbidden_flags": [
    "weak_instrument",

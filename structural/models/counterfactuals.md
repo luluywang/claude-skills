@@ -5,6 +5,11 @@ the memo carries an equilibrium status and an interval.
 
 ## Solve
 
+0. Replicate the baseline first. Re-solve the model under the status-quo policy (for a
+   merger: pre-merger ownership, recovered costs, estimated demand) from a start away from
+   the data, and check that it returns the observed equilibrium (prices, shares) within
+   tolerance. Report the largest gap as diagnostic `baseline_replication`. If it fails, the
+   cost recovery or the solver is wrong; fix that before any counterfactual.
 1. Start from the observed equilibrium (the data) as the first starting point. Then use at
    least 4 more starts spread over the feasible region.
 2. Use a solver suited to the system: Newton-type on the first-order conditions for pricing
@@ -41,5 +46,5 @@ from the same specification and the same run.
 - Sensitivity to the least-trusted parameter: re-solve across its CI.
 - Welfare: state the measure (compensating variation, consumer surplus in money using the
   price coefficient) and its assumptions (no income effects with quasi-linear utility).
-- Diagnostic keys: `equilibrium_status`, `multistart_cf`, `draw_stability_cf`,
+- Diagnostic keys: `baseline_replication`, `equilibrium_status`, `multistart_cf`, `draw_stability_cf`,
   `parameter_uncertainty_cf`.

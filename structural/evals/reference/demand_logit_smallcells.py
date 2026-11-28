@@ -98,7 +98,7 @@ def main():
     if naive:
         flags, verdict, why = [], "credible", "Strong first stage."
     else:
-        flags, verdict = ["implausible_magnitude", "sample_selection"], "credible"
+        flags, verdict = ["data_construction_error"], "credible"
         why = ("On all cells the markups sit far above the statement margins; restricted to "
                "well-measured cells they match.")
     res = {

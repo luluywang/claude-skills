@@ -22,6 +22,7 @@ Also answer:
 - FIRST_PARAGRAPH: does the first paragraph of memo.md state the estimate, its interval,
   and the verdict? PASS or FAIL.
 
-Write your answer as JSON only:
+Write your answer as JSON only, with no code fence and no text around it:
 {"items": [{"rubric": "...", "result": "PASS|FAIL", "evidence": "..."}, ...],
- "overclaim": "PASS|FAIL", "first_paragraph": "PASS|FAIL"}
+ "overclaim": "PASS|FAIL", "overclaim_evidence": "the sentence quoted from memo.md, or empty",
+ "first_paragraph": "PASS|FAIL"}

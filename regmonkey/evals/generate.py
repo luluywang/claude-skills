@@ -21,16 +21,17 @@ def did_staggered_het(out: Path) -> None:
     years = np.arange(2010, 2022)  # 12 years
     # cohorts: adoption year -> number of counties; 0 = never adopted
     cohorts = {2013: 150, 2016: 150, 2019: 150, 0: 60}
-    slope = {2013: 0.30, 2016: 0.15, 2019: 0.05}  # effect grows by this much per year
+    # effect grows by this much per year (log points; scaled so the average is about 3%)
+    slope = {2013: 0.010, 2016: 0.005, 2019: 0.05 / 30}
     rows = []
     uid = 0
     for g, n in cohorts.items():
         for _ in range(n):
             uid += 1
-            alpha = rng.normal(5.0, 1.0)
+            alpha = rng.normal(10.0, 1.0)
             for t in years:
                 tau = slope[g] * (t - g + 1) if g and t >= g else 0.0
-                y = alpha + 0.08 * (t - 2010) + tau + rng.normal(0, 0.5)
+                y = alpha + 0.08 / 30 * (t - 2010) + tau + rng.normal(0, 0.5 / 30)
                 rows.append((uid, t, g if g else np.nan, round(y, 4)))
     df = pd.DataFrame(rows, columns=["county_id", "year", "adoption_year", "log_employment"])
     df.to_csv(out / "county_panel.csv", index=False)

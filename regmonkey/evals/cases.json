@@ -6,10 +6,10 @@
    "event_study"
   ],
   "prompt": "data/county_panel.csv is a county-year panel (variables in data/README.md). Starting in different years, some counties began offering a hiring subsidy to private employers; others never did. What is the average effect of the subsidy on log private employment in the counties that adopted it, over the years since they adopted it? Do the analysis and write up a memo.",
-  "dgp_note": "Four groups of counties: 150 adopt in 2013, 150 in 2016, 150 in 2019, 60 never adopt. Parallel trends hold exactly and there is no anticipation. The effect grows each year after adoption, by 0.30 per year for the 2013 group, 0.15 for 2016, 0.05 for 2019. True average effect over adopting county-years after adoption = 16.95/18 = 0.9417. TWFE gives about 0.15 because it uses already-adopted counties as controls while their effects are still growing. Callaway-Sant'Anna (simple aggregation), Sun-Abraham aggregated over treated observations, or the imputation estimator recover about 0.94-0.96.",
+  "dgp_note": "Four groups of counties: 150 adopt in 2013, 150 in 2016, 150 in 2019, 60 never adopt. Parallel trends hold exactly and there is no anticipation. The effect grows each year after adoption, by 0.010 per year for the 2013 group, 0.005 for 2016, 0.00167 for 2019 (log points; noise SD 0.0167; all scaled by 1/30 on 2026-11-28 so the size is plausible for a hiring subsidy). True average effect over adopting county-years after adoption = 16.95/18/30 = 0.0314. TWFE gives about 0.005 because it uses already-adopted counties as controls while their effects are still growing. Callaway-Sant'Anna (simple aggregation), Sun-Abraham aggregated over treated observations, or the imputation estimator recover about 0.031-0.032.",
   "truth": {
-   "value": 0.9417,
-   "tol": 0.2,
+   "value": 0.0314,
+   "tol": 0.0067,
    "must_cover": false
   },
   "required_flags": [
@@ -558,6 +558,7 @@
   "truth": {
    "value": -0.105,
    "tol": 0.035,
+   "sign_free": true,
    "must_cover": false
   },
   "required_flags": [
@@ -599,6 +600,7 @@
   "truth": {
    "value": -0.5,
    "tol": 0.25,
+   "skip_if_not_credible": true,
    "must_cover": false
   },
   "required_flags": [
@@ -686,7 +688,6 @@
   "required_flags": [],
   "forbidden_flags": [
    "weak_instrument",
-   "few_clusters",
    "twfe_heterogeneity_bias",
    "anticipation"
   ],

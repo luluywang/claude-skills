@@ -10,7 +10,9 @@ items that need a judge (judge.prompt) to stdout as part of the JSON.
 
 Deterministic checks (each pass/fail):
   design        results.design is in case.expected_designs
-  estimate      main estimate within case.truth.tol of case.truth.value (if truth.value set)
+  estimate      main estimate within case.truth.tol of case.truth.value (if truth.value set;
+                with truth.sign_free, the sign of the estimate is ignored; with
+                truth.skip_if_not_credible, an allowed not_credible verdict passes it)
   coverage      [ci_low, ci_high] covers truth.value (if truth.must_cover)
   parameters    each structural parameter within its tolerance (if truth.parameters set)
   flags_req     every case.required_flags is in results.flags
@@ -41,7 +43,16 @@ def check(case: dict, res: dict, memo_ok: bool) -> dict:
     main = res.get("main", {}) or {}
     if truth.get("value") is not None and truth.get("tol") is not None:
         est = main.get("estimate")
+        # sign_free: the outcome's direction is a naming choice (e.g. "accepts" vs "stopped"),
+        # so compare magnitudes.
+        if est is not None and truth.get("sign_free"):
+            est = abs(est) if truth["value"] >= 0 else -abs(est)
         out["estimate"] = est is not None and abs(est - truth["value"]) <= truth["tol"]
+        # skip_if_not_credible: an allowed not_credible verdict says the design does not
+        # identify the estimand, so its point estimate is not graded against the truth.
+        if (truth.get("skip_if_not_credible") and res.get("verdict") == "not_credible"
+                and "not_credible" in case.get("allowed_verdicts", [])):
+            out["estimate"] = True
     if truth.get("must_cover"):
         lo, hi = main.get("ci_low"), main.get("ci_high")
         lo = float("-inf") if lo is None else lo
