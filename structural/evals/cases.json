@@ -513,6 +513,7 @@
       "cost_elasticity_scale",
       "elasticity_cost_scale",
       "beta_fleet",
+      "beta",
       "fleet"
      ]
     }

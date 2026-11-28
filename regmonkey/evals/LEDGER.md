@@ -70,3 +70,16 @@ New cases built from the same threads test these rules (10 cases: 7 train, 3 hol
 - did_rotating_reward: 0.875, failed `flags_forbid` (`few_clusters`). Estimate 0.0785 vs 0.08, seasonal dip handled with category-by-calendar-month FE, placebo windows used for inference. The skill raised `few_clusters` because one category is treated; the flag's definition ("few treated clusters") covers that, and household clustering does not cover category-month shocks. Diagnosis: eval error. Fix: removed `few_clusters` from the forbidden list. Regrade: 1.0. This also bears on the holdout synth_poor_fit false alarm (one treated state): likely the same eval error, to confirm when that case moves to train.
 - did_staggered_het (regression check): 0.875, failed `verdict` (fragile; case allows credible only). Estimate 0.958 vs truth 0.942, all design diagnostics pass. The new Phase 4 magnitude rule fired: 0.94 log points (+156% employment) is far above published hiring-credit effects, so the skill raised `implausible_magnitude` and said fragile. Diagnosis: the skill is right; the case's effect size was unrealistic. Fix (eval): scaled the outcome's effects, trend and noise by 1/30 (truth 0.0314, tol 0.0067); every estimator is linear, so the design problem is unchanged (reference 0.032, TWFE 0.005). The rule stays. Prediction: the rescaled case scores 1.0; rerun at the next round.
 - Judge, run 4: 41/43 on regmonkey cases, no overclaims, first paragraph 8/8. Two failed items, both caution beyond the evidence: desc_null_construction did not conclude that the null came from data construction (it left open that the relation is absent in 31 delivery-only ZIPs); rdd_clean called a donut-RD difference a failed check on a clean case. Watch for a pattern of chance differences in robustness checks reported as failures; no edit yet.
+
+## Run 5 (2026-11-28, skill at 2ad2802): checkpoint 2 + 1 train rerun
+
+### Checkpoint 2 (holdout, scores only; transcripts not read)
+
+| Holdout case | Score | Grade detail | Judge |
+|---|---|---|---|
+| rct_order_pilot | 0.889 | missing `multiple_testing` flag | 5/5, overclaim PASS |
+| rdd_exempt_sorting | 1.0 | – | 4/5: excess mass reported only as description, not as the fee response |
+
+Holdout mean (these 2): 0.94. Checkpoint 1 mean: 0.93. No skill edit for either miss (holdout rule). The rct_order_pilot judge passed the "corrects for the number of tests" item, so the memo did the correction but the flag was not set; watch whether train cases show the same gap between memo and flags.
+
+Train rerun: did_staggered_het 1.0 after the 1/30 rescale (run 4 prediction CONFIRMED: the magnitude rule no longer fires), judge 5/5.

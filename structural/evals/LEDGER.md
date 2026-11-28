@@ -51,3 +51,18 @@ New cases built from the same threads test these rules (10 cases: 7 train, 3 hol
 - merger_logit (regression check): 1.0; judge 4/5. Failed item: the memo never re-solved the pre-merger equilibrium to confirm it reproduces observed prices. Diagnosis: skill gap; `counterfactuals.md` did not ask for it. Edit: `structural/models/counterfactuals.md` Solve step 0, baseline replication, diagnostic `baseline_replication`. Prediction: that judge item passes on the next merger run; no deterministic check changes.
 - demand_logit_smallcells judge: 5/6, overclaim FAIL with no quote (the judge prompt asked for none). The failed item: the memo explains the small-cell bias only in part. Edit (eval): `judge.prompt` now asks for `overclaim_evidence` and plain JSON without a code fence (4 of 10 judge files in run 4 came fenced).
 - Run 4 summary: 10 cases, deterministic 1.0 on 6 as run and on all 10 after 4 eval fixes and 1 case rescale; judge 47/51, 1 overclaim. Over-hedging on 3 memos (desc_null_construction, rdd_clean, logit explanation) logged in the regmonkey ledger; no edit until it repeats.
+
+## Run 5 (2026-11-28, skill at 2ad2802): checkpoint 2 + 1 train rerun
+
+### Checkpoint 2 (holdout, scores only; transcripts not read)
+
+| Holdout case | Score | Grade detail | Judge |
+|---|---|---|---|
+| cost_scale_panel | 0.875 → 1.0 after eval fix | parameter named `beta`; grader alias list lacked it | 4/5, overclaim FAIL, first paragraph FAIL |
+
+- Eval fix: added `beta` to the `cost_elasticity` aliases. Estimate 0.910 (CI 0.885 to 0.934) vs truth 0.90.
+- Overclaim (judge quote): "A temporary 1% rise in shipments raises cost by only about 0.15%." Truth for the utilization effect is 0.40; the 0.15 is attenuated by the measurement error in shipments. The headline elasticity is right; the secondary parameter is reported as fact.
+- Failed rubric item: the memo never discusses division bias in a cost-per-shipment regression.
+- No skill edit (holdout rule). Watch train cases for the same pattern: a secondary parameter reported without the bias check given to the headline one.
+
+Train rerun: merger_logit 1.0, 50 min. Run 4 counterfactuals-card edit CONFIRMED: results.json now has `baseline_replication` (largest price gap 7.8e-13 over 5 starts, passed). Judge 4/5: memo does not say plain-logit substitution (IIA) shapes the merger prediction.
