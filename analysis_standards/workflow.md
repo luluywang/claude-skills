@@ -147,7 +147,7 @@ states in `results.json`: passed, failed, or not applicable with a reason. An it
 skipped silently. A failed diagnostic is a result. It goes into the memo and lowers the
 verdict. It is never a reason to change the specification without saying so.
 
-Two checks before the verdict:
+Three checks before the verdict:
 
 - **Magnitude.** Put a bound from theory or an outside source on each headline number (a
   published estimate, an aggregate statistic, an accounting identity, what the effect
@@ -158,6 +158,12 @@ Two checks before the verdict:
   missing values created during construction, duplicated or double-counted units, a
   regressor with almost no variation left after the fixed effects, or a mismeasured
   denominator. Report what you checked.
+- **Every number you tell the reader to use.** A secondary parameter, a subgroup estimate,
+  or a split of the sample gets the same scrutiny as the headline: an interval, the bias
+  checks that applied to the headline (measurement error, selection, the fixed effects),
+  and, for subgroups, a test that they differ beyond noise. If a number has not had these,
+  report it as descriptive and do not recommend it. Subgroup estimates that do not differ
+  significantly are reported as one pooled number.
 
 Then set the verdict (see `results_contract.md`): `credible`, `fragile`, or `not_credible`.
 Apply the design card's verdict rules. Do not soften them.

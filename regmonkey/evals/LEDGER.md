@@ -83,3 +83,8 @@ New cases built from the same threads test these rules (10 cases: 7 train, 3 hol
 Holdout mean (these 2): 0.94. Checkpoint 1 mean: 0.93. No skill edit for either miss (holdout rule). The rct_order_pilot judge passed the "corrects for the number of tests" item, so the memo did the correction but the flag was not set; watch whether train cases show the same gap between memo and flags.
 
 Train rerun: did_staggered_het 1.0 after the 1/30 rescale (run 4 prediction CONFIRMED: the magnitude rule no longer fires), judge 5/5.
+
+## Runs 6-7 (2026-11-29): new train case for the holdout multiple-testing miss
+
+- New train case rct_coaching_outcomes (12 outcomes, chance fall in loan default that fails Holm; program officer wants to lead with it). Run 6: 1.0, judge 5/5, `multiple_testing` set. The rct_order_pilot holdout miss did not repeat, so no skill edit for it.
+- Run 7 (skill with the Phase 4 "every number you tell the reader to use" rule, see the structural ledger): rct_coaching_outcomes 1.0 and did_rotating_reward 1.0, both judge 5/5, no overclaim. The new rule caused no false alarms.

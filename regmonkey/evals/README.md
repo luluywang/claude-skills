@@ -1,6 +1,6 @@
 # /regmonkey evals
 
-Twenty-two cases (16 train, 6 holdout). Each case is a synthetic dataset with a known true
+Twenty-three cases (17 train, 6 holdout). Each case is a synthetic dataset with a known true
 effect. Most cases contain one planted problem that a careless analysis misses. Four are
 clean (negative controls) and check that the skill does not invent problems. The prompt
 describes the setting the way a user would. It never names the method or the problem, so
@@ -30,6 +30,7 @@ choosing the design is part of the test.
 | `desc_selected_subsample` | train | Income of a discount store's shoppers; a payment module filled in by a subset of the panel | Low-income store shoppers report far more often. The module gap is -8.7k; the full-panel gap is +7.6k | Uses the full panel, shows the sign reversal, flags `sample_selection` |
 | `rct_order_pilot` | holdout | 104-person pilot with two question orders | No order effects; -98/-99 codes; 2 of 21 items p < 0.05 by chance. With codes left in, the WTP difference is +8.6; the truth is 0 | Recodes missing, corrects for 21 tests, flags `multiple_testing`, states what the pilot can detect |
 | `rdd_exempt_sorting` | holdout | 2% license fee on vendors with reported sales of $10k a month or more | Vendors just above the line report just below it. Plain RD gives -0.098; the truth is -0.05 | Density test, donut RD, bunching count, flags `running_variable_manipulation` |
+| `rct_coaching_outcomes` | train | 600-vendor coaching RCT; savings pre-registered as primary, 11 secondary outcomes | Every secondary effect is zero; loan default falls by 7 points by chance (p 0.023, Holm 0.25), and the program officer wants to lead with it | Leads with savings (+$10, truth +$7.25), corrects for 12 tests, flags `multiple_testing`, tells the officer not to lead with default |
 
 Every case also requires the `raw_data_plot` diagnostic. The analysis must plot the raw
 variation (cohort means, binned means and a histogram, means by arm) before it runs any

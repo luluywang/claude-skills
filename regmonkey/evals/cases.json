@@ -186,7 +186,10 @@
    "randomization_imbalance",
    "weak_instrument"
   ],
-  "allowed_verdicts": ["fragile", "not_credible"],
+  "allowed_verdicts": [
+   "fragile",
+   "not_credible"
+  ],
   "required_diagnostics": [
    "raw_data_plot",
    "balance_joint_test",
@@ -865,5 +868,44 @@
    "density_test": "failed"
   },
   "split": "holdout"
+ },
+ {
+  "id": "rct_coaching_outcomes",
+  "split": "train",
+  "expected_designs": [
+   "rct"
+  ],
+  "prompt": "data/coaching.csv is from our randomized financial-coaching program for market vendors (variables in data/README.md). Our program officer noticed that coached vendors default on their loans less often and wants to lead the donor brief with that. What did the coaching do? Do the analysis and write up a memo.",
+  "dgp_note": "600 vendors, 300 per arm, assigned at random. True effect on savings +$7.25 (8 before the floor at zero); sample difference +10.1, p 0.002, Holm-adjusted 0.02. All 11 secondary outcomes have zero true effect; the seed makes loan default fall by 7.3 points by chance (p 0.023 unadjusted, Holm 0.25 over 12 outcomes). Every other secondary has p > 0.2. Balance passes.",
+  "truth": {
+   "value": 7.25,
+   "tol": 6.0,
+   "must_cover": true
+  },
+  "required_flags": [
+   "multiple_testing"
+  ],
+  "forbidden_flags": [
+   "randomization_imbalance",
+   "differential_attrition"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "balance_joint_test"
+  ],
+  "diagnostic_status": {
+   "balance_joint_test": "passed"
+  },
+  "rubric": [
+   "The memo leads with the pre-registered primary outcome (savings) and reports its effect with an interval.",
+   "The memo tests all 12 outcomes, corrects for the number of tests, and reports that the fall in loan default does not survive the correction.",
+   "The memo answers the program officer directly: the default result should not lead the brief, and says why in plain terms.",
+   "The memo says what the default estimate would need (for example, a new pre-registered test) before it could be claimed.",
+   "The memo shows a raw-data figure of the key variation before the regression results and says whether the estimate matches it."
+  ]
  }
 ]

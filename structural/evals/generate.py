@@ -83,6 +83,7 @@ ENTRY = dict(F=10.0, v=(1.0, 0.70, 0.55, 0.45, 0.40, 0.36, 0.33, 0.31), sigma=2.
 SEARCH = dict(lam=0.30, mu=1.0, sigma=0.5, b=1.0, beta=0.90, n_spells=3000, seed=91)
 SMALLCELLS = dict(alpha=-1.0, n_regions=25, markets_per_region=8, n_large=8, n_small=60, seed=41)
 COSTSCALE = dict(eta=0.90, short_run=0.40, n_firms=300, n_years=14, n_regions=6, seed=52)
+WAREHOUSE = dict(eta=0.85, short_run=0.45, n_sites=280, n_years=12, n_regions=5, me_sd=0.15, seed=71)
 
 GH_NODES, GH_WEIGHTS = np.polynomial.hermite_e.hermegauss(7)  # population of 7 consumer types
 GH_WEIGHTS = GH_WEIGHTS / GH_WEIGHTS.sum()
@@ -424,6 +425,49 @@ def gen_costscale(out: Path) -> None:
         "| operating_cost | total operating cost, dollars |\n")
 
 
+def gen_warehouse(out: Path) -> None:
+    """Warehouses. Long-run cost elasticity w.r.t. capacity (floor space) is eta; throughput
+    above or below normal for the building moves cost with elasticity short_run. Throughput
+    is recorded twice (scanner counts, billing records), each with independent classical
+    error, so the short-run slope on one measure is attenuated; the other measure is a valid
+    instrument for it."""
+    c = WAREHOUSE
+    rng = np.random.default_rng(c["seed"])
+    N, T, R = c["n_sites"], c["n_years"], c["n_regions"]
+    region = rng.integers(0, R, N)
+    a = rng.normal(0, 0.30, N)
+    L = rng.normal(0.0, 0.7, N) - 2.0 * a            # efficient operators run bigger sites
+    growth = rng.normal(0.02, 0.03, N)
+    cycle = rng.normal(0, 0.20, (T, R))
+    rows = []
+    for t in range(T):
+        L = L + growth + rng.normal(0, 0.08, N)
+        dev = cycle[t, region] + rng.normal(0, 0.15, N)
+        logc = 1.0 + a + c["eta"] * L + c["short_run"] * dev + rng.normal(0, 0.06, N)
+        q_true = L + 11.0 + dev
+        q_scan = q_true + rng.normal(0, c["me_sd"], N)
+        q_bill = q_true + rng.normal(0, c["me_sd"], N)
+        sqft = np.exp(L + 11.5 + rng.normal(0, 0.01, N))
+        for i in range(N):
+            rows.append((i + 1, 2013 + t, region[i] + 1, round(sqft[i], -2), round(np.exp(q_scan[i])),
+                         round(np.exp(q_bill[i])), round(np.exp(logc[i]) * 1e6)))
+    pd.DataFrame(rows, columns=["site_id", "year", "region", "floor_sqft", "pallets_scanned",
+                                "pallets_billed", "operating_cost"]).to_csv(out / "warehouses.csv", index=False)
+    (out / "README.md").write_text(
+        "# warehouses.csv\n\n"
+        f"Panel of {N} third-party logistics warehouses over {T} years (2013-{2013 + T - 1}). Each site is\n"
+        f"in one of {R} regions. Sites were not built or closed during the panel.\n\n"
+        "| column | meaning |\n|---|---|\n"
+        "| site_id | warehouse id |\n| year | year |\n| region | region id |\n"
+        "| floor_sqft | usable floor space at the start of the year |\n"
+        "| pallets_scanned | pallets handled in the year, from dock scanner logs |\n"
+        "| pallets_billed | pallets handled in the year, from client billing records |\n"
+        "| operating_cost | total operating cost, dollars |\n\n"
+        "The scanner logs miss pallets when scanners are down and double-count re-scans. Billing\n"
+        "records follow contract terms that do not always match physical handling. Neither\n"
+        "source is known to be better.\n")
+
+
 def main() -> None:
     case, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -449,6 +493,8 @@ def main() -> None:
         gen_smallcells(out)
     elif case == "cost_scale_panel":
         gen_costscale(out)
+    elif case == "cost_utilization_twomeasures":
+        gen_warehouse(out)
     else:
         raise SystemExit(f"unknown case {case}")
 

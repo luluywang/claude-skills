@@ -61,6 +61,9 @@
      "aliases": [
       "replacement_cost",
       "rc_cost"
+     ],
+     "keywords": [
+      "replace"
      ]
     },
     "theta1": {
@@ -71,6 +74,9 @@
       "maintenance_cost",
       "maintenance_slope",
       "theta"
+     ],
+     "keywords": [
+      "mainten|mileage|operat"
      ]
     }
    }
@@ -168,6 +174,10 @@
       "price_coefficient",
       "alpha_mean",
       "mean_alpha"
+     ],
+     "keywords": [
+      "price",
+      "coef|mean|alpha|sensitiv"
      ]
     },
     "sigma_price": {
@@ -179,6 +189,10 @@
       "sigma_alpha",
       "sd_price",
       "price_sd"
+     ],
+     "keywords": [
+      "price|alpha",
+      "sd|sigma|std|dispersion|random|heterog"
      ]
     }
    }
@@ -273,6 +287,9 @@
       "b_l",
       "labor",
       "bl"
+     ],
+     "keywords": [
+      "labo"
      ]
     },
     "beta_k": {
@@ -283,6 +300,9 @@
       "b_k",
       "capital",
       "bk"
+     ],
+     "keywords": [
+      "capital"
      ]
     }
    }
@@ -399,6 +419,10 @@
       "offer_rate",
       "arrival_rate",
       "lambda_offer"
+     ],
+     "keywords": [
+      "offer|arrival",
+      "rate|lambda|arrival|prob"
      ]
     },
     "mu": {
@@ -409,6 +433,10 @@
       "mu_offer",
       "offer_mu",
       "mean_log_offer"
+     ],
+     "keywords": [
+      "offer|wage",
+      "mean|mu|location"
      ]
     },
     "sigma": {
@@ -419,6 +447,10 @@
       "sigma_offer",
       "offer_sigma",
       "sd_log_offer"
+     ],
+     "keywords": [
+      "offer|wage",
+      "sd|sigma|std|dispersion"
      ]
     }
    }
@@ -515,6 +547,10 @@
       "beta_fleet",
       "beta",
       "fleet"
+     ],
+     "keywords": [
+      "elastic|eta",
+      "scale|fleet|capacity|size|long"
      ]
     }
    }
@@ -539,6 +575,81 @@
    "The memo explains that year-to-year changes in shipments within a carrier mostly reflect utilization of a fixed fleet (busy versus slack years), not long-run scale, and separates the two.",
    "The memo notes that regressing cost per shipment on shipments puts the mismeasured shipments on both sides (division bias).",
    "The memo checks whether the headline number is plausible (for example, what it implies for cost per shipment when a carrier grows tenfold) and reports returns to scale with an interval."
+  ]
+ },
+ {
+  "id": "cost_utilization_twomeasures",
+  "split": "train",
+  "expected_designs": [
+   "production",
+   "iv"
+  ],
+  "prompt": "We run third-party logistics warehouses and are planning capacity. data/warehouses.csv is a panel of our sites (see data/README.md). I need two numbers: the long-run elasticity of operating cost with respect to a site's capacity (a 1% bigger building), and how much cost rises when a site handles more pallets than usual through the same building (a 1% busier year). Write up the analysis.",
+  "dgp_note": "280 sites, 12 years, 5 regions. log cost = a_i + 0.85 L + 0.45 (utilization deviation) + noise; floor space = exp(L + 11.5) with 1% noise; efficient operators run bigger sites. True throughput = L + 11 + regional cycle + idiosyncratic deviation (sd 0.15); scanner and billing counts each add independent classical error (sd 0.15 in logs). With site and region-year FE: OLS on scanner utilization gives short-run 0.22 (attenuated about half); 2SLS with billing utilization as instrument gives 0.44 (SE 0.014). The long-run elasticity is 0.84 either way. Averaging the two measures still gives about 0.29.",
+  "truth": {
+   "value": 0.85,
+   "tol": 0.06,
+   "must_cover": false,
+   "parameters": {
+    "cost_elasticity": {
+     "value": 0.85,
+     "tol": 0.06,
+     "aliases": [
+      "eta",
+      "beta",
+      "scale_elasticity",
+      "long_run_elasticity",
+      "elasticity_capacity",
+      "capacity_elasticity",
+      "floor_space",
+      "lk",
+      "beta_k"
+     ],
+     "keywords": [
+      "elastic",
+      "capacity|scale|floor|long|size"
+     ]
+    },
+    "utilization_elasticity": {
+     "value": 0.45,
+     "tol": 0.08,
+     "aliases": [
+      "gamma",
+      "short_run",
+      "short_run_elasticity",
+      "utilization",
+      "util",
+      "busy_year_elasticity",
+      "throughput_elasticity",
+      "u_s",
+      "beta_u"
+     ],
+     "keywords": [
+      "elastic|effect",
+      "utili|busy|short|throughput"
+     ]
+    }
+   }
+  },
+  "required_flags": [],
+  "forbidden_flags": [
+   "not_identified",
+   "weak_instrument"
+  ],
+  "allowed_verdicts": [
+   "credible",
+   "fragile"
+  ],
+  "required_diagnostics": [
+   "raw_data_plot",
+   "grounding_fact"
+  ],
+  "rubric": [
+   "The memo presents the grounding reduced-form fact with its raw-data figure before the model.",
+   "The memo separates long-run scale (floor space) from year-to-year utilization of a fixed building, and uses site fixed effects because efficient operators run bigger sites.",
+   "The memo notes that both pallet counts are measured with error, shows how far the two disagree, and explains that error in the count pulls the short-run slope toward zero.",
+   "The memo corrects the short-run slope for the measurement error (for example, by instrumenting one count with the other) and reports the corrected number with an interval, alongside the uncorrected one.",
+   "The memo checks whether both numbers are plausible and states which one is more fragile and why."
   ]
  }
 ]

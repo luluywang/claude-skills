@@ -45,6 +45,10 @@ script rerun rewrites it. Write scalars as scalars: in R use
 - `naive`: the comparison estimate the design card names. Omit only when the card names none.
 - `parameters`: structural work only. One entry per parameter:
   `{"estimate": ..., "se": ..., "identified_by": "which variation in the data pins it down"}`.
+  Each key names the economic quantity in snake_case, for example
+  `cost_elasticity_capacity`, `price_coefficient`, `discount_factor`. Never a bare symbol
+  such as `theta`, `beta_K` or `b_q`: a reader of results.json must know what the number is
+  without the code.
 - `diagnostics`: `raw_data_plot` (every analysis; `value` is the figure path, `note` is what
   it predicts), plus one entry per required diagnostic in the design card.
   - For `raw_data_plot`, `passed` means the figure exists and the sign it predicts matches

@@ -26,6 +26,7 @@ Standard library only.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -61,8 +62,16 @@ def check(case: dict, res: dict, memo_ok: bool) -> dict:
     params = {k.lower(): v for k, v in (res.get("parameters") or {}).items()}
     for name, spec in truth.get("parameters", {}).items():
         # A real analysis cannot know the eval's parameter names: accept listed aliases.
+        # Failing an exact name, `keywords` is a list of regex groups; a key matches when
+        # every group matches part of it (the contract asks for descriptive keys).
         keys = [name] + spec.get("aliases", [])
-        p = next((params[k.lower()] for k in keys if k.lower() in params), {})
+        p = next((params[k.lower()] for k in keys if k.lower() in params), None)
+        if p is None and spec.get("keywords"):
+            hits = [k for k in params if all(re.search(g, k) for g in spec["keywords"])]
+            # Several hits: the shortest key is the plainest name for the quantity
+            # (cost_elasticity_capacity, not cost_elasticity_capacity_fixed_pallets).
+            p = params[min(hits, key=len)] if hits else {}
+        p = p or {}
         est = p.get("estimate")
         out[f"param:{name}"] = est is not None and abs(est - spec["value"]) <= spec["tol"]
 

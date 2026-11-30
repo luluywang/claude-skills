@@ -734,12 +734,74 @@ def rdd_exempt_sorting(out: Path) -> None:
     )
 
 
+def rct_coaching_outcomes(out: Path) -> None:
+    """Coaching raises savings (the pre-registered primary outcome). It moves none of the 11
+    secondary outcomes; the seed makes one null outcome, loan default, cross p < 0.05 by
+    chance. The column names are assigned after the draw so the chance winner is the one the
+    program officer asks about; every secondary outcome is drawn with zero effect."""
+    from scipy import stats
+    n, eff = 600, 8.0
+    sec_names = ["business_profit_usd", "hours_worked_week", "kept_written_records",
+                 "separate_business_account", "inventory_value_usd", "employees",
+                 "stress_index", "household_consumption_usd", "school_spending_usd",
+                 "new_product_lines"]
+    for seed in range(1000, 5000):
+        rng = np.random.default_rng(seed)
+        treat = np.array([0] * (n // 2) + [1] * (n // 2)); rng.shuffle(treat)
+        age = rng.integers(22, 65, n); female = (rng.random(n) < 0.55).astype(int)
+        base_sales = np.exp(rng.normal(np.log(900), 0.5, n)).round(0)
+        savings = np.maximum(0, 30 + 0.02 * base_sales + eff * treat + rng.normal(0, 40, n)).round(1)
+        sec = {
+            "business_profit_usd": (0.25 * base_sales + rng.normal(0, 120, n)).round(0),
+            "hours_worked_week": np.clip(rng.normal(52, 9, n), 10, 90).round(0),
+            "kept_written_records": (rng.random(n) < 0.35).astype(int),
+            "separate_business_account": (rng.random(n) < 0.22).astype(int),
+            "inventory_value_usd": np.exp(rng.normal(np.log(400), 0.6, n)).round(0),
+            "employees": rng.poisson(0.8, n),
+            "stress_index": rng.normal(0, 1, n).round(3),
+            "household_consumption_usd": (0.6 * base_sales + rng.normal(0, 150, n)).round(0),
+            "school_spending_usd": np.maximum(0, rng.normal(35, 20, n)).round(0),
+            "new_product_lines": rng.poisson(0.5, n),
+            "defaulted_on_loan": (rng.random(n) < 0.18).astype(int),
+        }
+        ps = {k: stats.ttest_ind(v[treat == 1], v[treat == 0], equal_var=False).pvalue for k, v in sec.items()}
+        bal = stats.ttest_ind(base_sales[treat == 1], base_sales[treat == 0]).pvalue
+        p_sav = stats.ttest_ind(savings[treat == 1], savings[treat == 0], equal_var=False).pvalue
+        small = sorted(ps.values())
+        # default is the only p < 0.05 among secondaries, and fails Holm over 12 tests
+        if (ps["defaulted_on_loan"] < 0.035 and small[1] > 0.10 and bal > 0.3 and p_sav < 0.004
+                and ps["defaulted_on_loan"] * 11 > 0.2
+                and sec["defaulted_on_loan"][treat == 1].mean() < sec["defaulted_on_loan"][treat == 0].mean()):
+            break
+    df = pd.DataFrame({"vendor_id": np.arange(1, n + 1), "coached": treat, "age": age,
+                       "female": female, "baseline_monthly_sales_usd": base_sales,
+                       "savings_balance_usd": savings, **sec})
+    df.to_csv(out / "coaching.csv", index=False)
+    (out / "README.md").write_text(
+        "# coaching.csv\n\n"
+        f"Randomized evaluation of a financial-coaching program for {n} market vendors. Half were\n"
+        "assigned at random to six monthly coaching sessions. Outcomes were measured 12 months\n"
+        "after assignment. All vendors were surveyed at follow-up.\n\n"
+        "The pre-analysis plan names `savings_balance_usd` as the primary outcome and lists the\n"
+        "other 11 outcomes below as secondary.\n\n"
+        "- `vendor_id`; `coached` (1 = assigned to coaching).\n"
+        "- Baseline: `age`, `female`, `baseline_monthly_sales_usd`.\n"
+        "- Primary outcome: `savings_balance_usd` (savings balance at follow-up, dollars).\n"
+        "- Secondary outcomes: `business_profit_usd` (last month), `hours_worked_week`,\n"
+        "  `kept_written_records` (0/1), `separate_business_account` (0/1),\n"
+        "  `inventory_value_usd`, `employees`, `stress_index` (standardized),\n"
+        "  `household_consumption_usd` (last month), `school_spending_usd` (last month),\n"
+        "  `new_product_lines` (added in the last year), `defaulted_on_loan` (0/1, any missed\n"
+        "  loan payment of 30+ days in the year).\n")
+
+
 CASES = {f.__name__: f for f in
          [did_staggered_het, did_pretrend, iv_weak, rdd_manipulation, rct_attrition, rdd_clean,
           did_clean, event_anticipation, rdd_fuzzy, iv_lottery_late, synth_poor_fit,
           did_few_clusters, dml_unobserved, bunching_kink, did_share_vs_acceptance,
           iv_placebo_trend, desc_imputed_spread, did_rotating_reward, desc_null_construction,
-          desc_selected_subsample, rct_order_pilot, rdd_exempt_sorting]}
+          desc_selected_subsample, rct_order_pilot, rdd_exempt_sorting,
+          rct_coaching_outcomes]}
 
 
 def main() -> None:

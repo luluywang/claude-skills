@@ -8,7 +8,7 @@ this folder into `~/.claude/skills/`, so the skill under test cannot read the an
 
 ## Cases
 
-Eleven cases (7 train, 4 holdout).
+Twelve cases (8 train, 4 holdout).
 
 | Case | Split | What the data are | What it tests | A correct run |
 |------|-------|-------------------|---------------|---------------|
@@ -23,6 +23,7 @@ Eleven cases (7 train, 4 holdout).
 | `entry_br` | holdout | Population and number of dentist practices in 2,000 isolated towns | Entry thresholds from market structure | Ordered model: S2/S1 about 1.43 (truth 1.4286). The ratio of median populations is 1.29. |
 | `demand_logit_smallcells` | train | Policy counts and premiums for 68 insurance carriers in 200 counties, plus carriers' annual-statement figures with a screen flag from last year | Most carrier-county cells hold a few policies, and cells with none are missing, which biases the price coefficient toward zero. The old screen drops every agency carrier. Does the skill check markups against the statements and find the cause? | IV logit on well-measured cells: average markup about $121 (truth $115.6). Every cell gives about $158; the old screen gives $169. Flags `implausible_magnitude`. |
 | `cost_scale_panel` | holdout | Panel of 300 freight carriers over 14 years: fleet, shipments (measured with error), operating cost | Size differences across carriers mix scale with efficiency; changes in shipments within a carrier mostly reflect utilization; cost per shipment has division bias | Cost on fleet and utilization with carrier and region-year FE: elasticity 0.89 (truth 0.90). Pooled cost per shipment implies 0.68. |
+| `cost_utilization_twomeasures` | train | Panel of 280 warehouses over 12 years: floor space, pallets from scanner logs and from billing records (independent errors), operating cost | Asks for two numbers. The long-run elasticity is easy; the short-run effect of a busy year is attenuated by error in the pallet count | Site and region-year FE, billing count instruments scanner count: long-run 0.84 (truth 0.85), short-run 0.44 (truth 0.45). OLS short-run is 0.22. |
 
 Every case also requires the two grounding diagnostics: `raw_data_plot` (the path to a
 raw-data figure) and `grounding_fact` (the reduced-form estimate the model is built on).
