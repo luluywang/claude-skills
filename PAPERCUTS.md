@@ -32,3 +32,4 @@
 - 2026-11-26: A stray `cat > file` with no input inside a chained shell command waited on stdin until the 120 s timeout. Write helper scripts with the Write tool, not chained heredocs.
 
 - 2026-11-28: Adding `claude -p` to /delegate. I tried `--settings '{"plansDirectory": "<rundir>"}'` to keep plan-mode files out of `~/.claude/plans`; Claude Code silently ignores a plansDirectory outside the project root and writes to the default folder. I first misread a combined `ls` output as success. Check each location separately.
+- 2026-11-29: `./install.sh claude_command` printed "SKIP claude_command" and then "Installed 1 skill(s)". The final count counts requested names, not installed ones, so a skipped item still reads as installed.
