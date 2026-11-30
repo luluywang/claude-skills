@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Claude Sessions</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0;--side:#ecebe6;--card:#fff;--ink:#1c1b19;--mute:#6b6861;--faint:#9a968e;--line:#e2dfd7;--soft:#f3f1ec;
+  --red:#c2410c;--redbg:#fdece3;--amber:#a15c07;--amberbg:#fcf1d9;--blue:#2953c9;--bluebg:#e6ecfb;--grey:#8a867e;--green:#1f7a45;
+  --btn:#f1efea;--accent:#1c1b19;--accent-ink:#fff;--sel:#fff;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#151413;--side:#1b1a18;--card:#201f1d;--ink:#ecebe6;--mute:#a29e96;--faint:#77736c;--line:#32302c;--soft:#282724;
+  --red:#ff8f61;--redbg:#3a2117;--amber:#efbd5a;--amberbg:#352a12;--blue:#93b1ff;--bluebg:#1b2440;--grey:#8f8b83;--green:#6fd395;
+  --btn:#2a2926;--accent:#ecebe6;--accent-ink:#151413;--sel:#262522;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;-webkit-font-smoothing:antialiased}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+main{padding:22px 28px 80px;max-width:1000px;width:100%}
+h1{font-size:17px;margin:0 6px 2px;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:12.5px;margin:0 6px}
+.hosts{margin:14px 6px 18px;display:grid;gap:4px;font-size:12.5px;color:var(--mute)}
+.hosts .bad{color:var(--red);font-weight:600}
+.navlabel{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 6px 6px}
+nav{display:grid;gap:2px}
+nav button{all:unset;display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink)}
+nav button:hover{background:var(--soft)}
+nav button.on{background:var(--sel);box-shadow:0 0 0 1px var(--line)}
+nav .pname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav .count{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+nav .badge{font-size:11px;font-weight:700;color:var(--red);background:var(--redbg);border-radius:99px;padding:0 7px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--grey)}
+.d-needs_you{background:var(--red)}.d-quiet,.d-your_turn{background:var(--amber)}.d-working,.d-background{background:var(--blue)}
+.d-ready,.d-seen,.d-idle{background:transparent;box-shadow:inset 0 0 0 1.5px var(--grey)}
+
+.banner{background:var(--redbg);color:var(--red);border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:14px}
+.banner ul{margin:6px 0 0;padding-left:18px}
+.project{margin:0 0 30px}
+.phead{display:flex;align-items:baseline;gap:10px;margin:0 2px 10px}
+.phead h2{font-size:19px;margin:0;letter-spacing:-.015em}
+.phead span{color:var(--faint);font-size:13px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.s-needs_you{color:var(--red)}.s-quiet,.s-your_turn{color:var(--amber)}.s-working,.s-background{color:var(--blue)}.s-ready,.s-seen,.s-idle{color:var(--grey)}
+.name{font-weight:600;font-size:15px;cursor:pointer;word-break:break-all}
+.chip{font-size:11.5px;color:var(--mute);background:var(--soft);border-radius:6px;padding:1px 7px}
+.chip.bad{color:var(--red);background:var(--redbg)}
+.age{font-size:12px;color:var(--faint);margin-left:auto;white-space:nowrap}
+.cwd{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--faint);margin:3px 0 0;word-break:break-all}
+.agents{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--blue)}
+.agents span{background:var(--bluebg);border-radius:6px;padding:1px 8px}
+
+.turn{margin:12px -4px 0;padding:12px 4px 2px;border-top:1px solid var(--line);max-height:560px;overflow-y:auto;display:flex;flex-direction:column;gap:9px}
+.single .turn{max-height:72vh}
+.turn .u{align-self:flex-end;max-width:88%;background:var(--soft);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.turn .note{font-size:12.5px;color:var(--faint);font-style:italic}
+.turn .dropped{font-size:12px;color:var(--faint);text-align:center}
+.tr,.tg{font-size:13px}
+.tr>summary,.tg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:7px;color:var(--mute);min-width:0}
+.tr>summary::-webkit-details-marker,.tg>summary::-webkit-details-marker{display:none}
+.tr>summary:hover,.tg>summary:hover{background:var(--soft)}
+.tr .tn{font-weight:600;color:var(--ink);flex:none}
+.tr .ts{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ic{width:14px;flex:none;text-align:center;font-size:12px}
+.ic.ok{color:var(--green)}.ic.err{color:var(--red)}
+.ic.run{width:10px;height:10px;margin:0 2px;border:2px solid var(--bluebg);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tr pre{margin:4px 0 4px 30px;background:var(--soft);border-radius:8px;padding:8px 10px;font:11.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto}
+.tr pre.out{color:var(--mute)}
+.tg>summary .tc{color:var(--mute)}
+.tg>summary::before{content:"▸";width:14px;text-align:center;font-size:11px}.tg[open]>summary::before{content:"▾"}
+.tg>.rows{margin-left:14px;border-left:1px solid var(--line);padding-left:4px}
+.spinline{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--blue);padding:2px 8px}
+.md{font-size:14.5px;line-height:1.55;word-wrap:break-word}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md p{margin:.5em 0}
+.md h1,.md h2,.md h3,.md h4{font-size:15px;margin:1em 0 .35em}
+.md ul,.md ol{margin:.4em 0;padding-left:1.35em}
+.md li{margin:.15em 0}
+.md code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border-radius:4px;padding:1px 5px}
+.md pre{background:var(--soft);border-radius:9px;padding:10px 12px;overflow-x:auto}
+.md pre code{background:none;padding:0}
+.md blockquote{margin:.5em 0;padding-left:10px;border-left:2px solid var(--line);color:var(--mute)}
+.md a{color:var(--blue)}
+.md .tbl{overflow-x:auto;margin:.6em 0}
+.md table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:60%}
+.md th,.md td{padding:6px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.md th{font-weight:600;color:var(--mute);background:var(--soft);border-bottom-color:var(--line)}
+.md tr:last-child td{border-bottom:0}
+
+details.screen{margin:10px 0 0}
+details.screen summary{cursor:pointer;color:var(--faint);font-size:12.5px;list-style:none}
+details.screen summary::before{content:"▸ "}details.screen[open] summary::before{content:"▾ "}
+details.screen pre{background:var(--soft);border-radius:9px;padding:9px 11px;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;max-height:340px;margin:6px 0 0}
+.ctl{display:flex;gap:6px;margin-top:12px}
+.ctl input{flex:1;min-width:0;font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+.ctl input:focus{outline:2px solid var(--blue);outline-offset:-1px}
+.keys{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+button.b{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--btn);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--faint)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:14px;padding:7px 14px}
+button.danger{color:var(--red)}
+.keys .sep{flex:1}
+.cmds{font-size:12px;color:var(--faint);margin-top:8px}
+select.tune{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
+.ask{margin:12px 0 0;padding:12px 14px;border:1px solid var(--red);background:var(--redbg);border-radius:12px;display:flex;flex-direction:column;gap:10px}
+.ask.sending{opacity:.55;pointer-events:none}
+.qtabs{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--mute)}
+.qtabs span{padding:1px 8px;border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.qtabs .done{color:var(--green)}
+.qtext{font-weight:600;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{font:inherit;font-size:14px;text-align:left;display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;max-width:100%}
+.opt.on{border-color:var(--blue);background:var(--bluebg);box-shadow:inset 0 0 0 1px var(--blue)}
+.opt .od{font-size:12px;color:var(--mute)}
+.freeform{display:flex;gap:6px}
+.ask .other{font:inherit;font-size:16px;flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+.ask > .b.primary{align-self:flex-start}
+.cmds .failed,.cmds .expired{color:var(--red)}.cmds .done{color:var(--green)}
+.compact .ctl,.compact .keys,.compact .cmds,.compact details.screen,.compact .turn{display:none}
+.compact{padding:11px 16px}
+
+.card[draggable=true]{cursor:grab}
+.card.dragging{opacity:.45}
+.movedchip{all:unset;cursor:pointer;font-size:11.5px;color:var(--blue);background:var(--bluebg);border-radius:6px;padding:1px 7px}
+.project.over{outline:2px dashed var(--blue);outline-offset:6px;border-radius:14px}
+nav button.over{background:var(--bluebg);box-shadow:0 0 0 2px var(--blue)}
+.newproj{display:none;margin-top:6px;padding:10px 8px;border:1.5px dashed var(--faint);border-radius:9px;color:var(--mute);font-size:13px;text-align:center}
+.dragmode .newproj{display:block}
+.newproj.over{border-color:var(--blue);color:var(--blue);background:var(--bluebg)}
+.spawn{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.spawn h3{font-size:14px;margin:0 0 10px}
+.spawn form{display:flex;flex-wrap:wrap;gap:6px}
+.spawn input,.spawn select{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+.spawn input{flex:1 1 240px;min-width:0}
+.spawn #sp-name{flex:0 1 160px}
+.sp-hint{font-size:12px;color:var(--grey);margin:8px 0 0}
+#sp-log{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.sp-row{font-size:13px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:7px 10px;border:1px solid var(--line);border-radius:9px}
+.sp-st{font-weight:600}
+.sp-what{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.sp-out{flex-basis:100%;color:var(--grey);font-size:12px;overflow-wrap:anywhere}
+.sp-row.sent .sp-st,.sp-row.queued .sp-st{color:var(--amber)}
+.sp-row.done .sp-st{color:var(--green)}
+.sp-row.failed .sp-st,.sp-row.expired .sp-st{color:var(--red)}
+.empty{color:var(--mute);padding:30px 0}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;min-width:0;min-height:118px;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tile:active{transform:scale(.98)}
+.ttop{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--mute)}
+.tage{margin-left:auto;font-weight:400;color:var(--faint)}
+.tname{font-size:15px;font-weight:600;line-height:1.25;word-break:break-word}
+.tsnip{font-size:12.5px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.thost{font-size:11px;color:var(--faint)}
+.tproj{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-needs_you{background:var(--redbg);border-color:var(--red);animation:glow 1.8s ease-in-out infinite}
+.t-needs_you .ttop{color:var(--red)}
+.t-your_turn{background:var(--amberbg);border-color:var(--amber)}
+.t-your_turn .ttop{color:var(--amber)}
+.t-quiet{border-color:var(--amber);border-style:dashed}
+.t-quiet .ttop{color:var(--amber)}
+.t-working .ttop,.t-background .ttop{color:var(--blue)}
+.t-working .dot,.t-background .dot{animation:pulse 1.2s ease-in-out infinite}
+.t-idle{opacity:.6}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,.45)}50%{box-shadow:0 0 0 5px rgba(194,65,12,0)}}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.t-needs_you,.t-working .dot,.t-background .dot{animation:none}}
+#sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheetbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;padding:10px 12px;background:var(--side);border-bottom:1px solid var(--line)}
+#back{all:unset;cursor:pointer;font-size:15px;font-weight:600;color:var(--blue);padding:4px 6px}
+body.sheet-open{overflow:hidden}
+#sheet .card{border:0;border-radius:0;box-shadow:none;margin:0;padding:14px 16px 0;background:var(--bg)}
+#sheet .turn{max-height:none;overflow:visible;margin:12px 0 0;padding:12px 0 8px}
+#sheet .dock{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#sheet .dock .ctl{margin-top:0}
+#sheet .ctl input{font-size:16px}
+
+@media (max-width:760px){
+  .layout{display:block}
+  aside{position:sticky;top:0;z-index:5;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 0 10px}
+  aside h1,aside .sub{margin-left:16px;margin-right:16px}
+  .hosts{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 16px 10px}
+  .navlabel{display:none}
+  nav{display:flex;overflow-x:auto;gap:6px;padding:0 16px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;background:var(--card);box-shadow:0 0 0 1px var(--line);padding:6px 11px}
+  nav button.on{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+  nav button.on .count{color:inherit;opacity:.7}
+  nav .pname{max-width:180px}
+  main{padding:16px 16px 60px}
+  .card{padding:12px 13px}
+  .age{margin-left:0;width:100%}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>Claude Sessions</h1>
+  <div class="sub" id="sub">Loading…</div>
+  <div class="hosts" id="hosts"></div>
+  <div class="navlabel">Projects</div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <div id="failed"></div>
+  <div id="board"></div>
+  <section class="spawn">
+    <h3>Start a session</h3>
+    <form id="spawn">
+      <select id="sp-host"></select>
+      <input id="sp-dir" placeholder="folder or shortcut (proj:Size), or describe it in words" autocomplete="off">
+      <input id="sp-name" placeholder="name (optional)" autocomplete="off">
+      <select id="sp-model"><option value="">opus (default)</option><option>opus[1m]</option><option>sonnet</option><option>sonnet[1m]</option><option>fable</option><option>fable[1m]</option><option>haiku</option></select>
+      <select id="sp-effort"><option value="">effort: default</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select>
+      <button class="b primary">Spawn</button>
+    </form>
+    <p class="sp-hint">A folder or shortcut starts the session at once. Anything else goes to that machine's control session (mbp-control, klc-control), which works out the folder.</p>
+    <div id="sp-log"></div>
+  </section>
+</main>
+</div>
+<div id="sheet" hidden>
+  <div class="sheetbar"><button id="back" type="button">‹ All sessions</button></div>
+  <div id="sheet-body"></div>
+</div>
+<script>
+const STALE = 1200, IDLE = 86400;
+const ORDER = ["needs_you","quiet","your_turn","working","background","ready","seen","idle"];
+const LABEL = {needs_you:"Needs you",quiet:"No activity",your_turn:"Your turn",working:"Working",background:"Background",ready:"Idle",seen:"Seen",idle:"Idle 1d+"};
+const QUIET = new Set(["ready","seen","idle"]);
+const MODELS = ["opus","opus[1m]","sonnet","sonnet[1m]","fable","fable[1m]","haiku"], EFFORTS = ["low","medium","high","xhigh","max"];
+// claude-opus-5-5 -> opus; the [1m] suffix shows only in launch args or a menu change
+const alias = id => (id || "").replace(/^claude-/, "").split("-")[0];
+// A session's project is the first folder under one of these roots, else its own folder.
+const ROOTS = [/\/Economics\/Projects\/([^/]+)/, /\/Dropbox\/Overleaf\/([^/]+)/, /\/gpfs\/kellogg\/proj\/kdb5009\/([^/]+)/, /\/Finance Research Fellows \d+\/([^/]+)/];
+const ALIASES = {privatelist: "privatelistings"};
+
+let current = "all";
+try { current = localStorage.getItem("project") || "all"; } catch (e) {}
+const cards = new Map(), tiles = new Map(), sections = new Map(), navBtns = new Map();
+const DESKTOP = matchMedia("(min-width: 761px) and (pointer: fine)");
+const MOBILE = matchMedia("(max-width: 760px)");
+const sheet = document.getElementById("sheet"), sheetBody = document.getElementById("sheet-body");
+const phoneGrid = el("div","tiles");
+let last = null, dragging = false, sheetKey = null;
+// session key -> unsent message text; kept in sessionStorage so a reload after a deploy keeps it
+const drafts = new Map(Object.entries((() => { try { return JSON.parse(sessionStorage.getItem("drafts") || "{}"); } catch (e) { return {}; } })()));
+const saveDrafts = () => { try { sessionStorage.setItem("drafts", JSON.stringify(Object.fromEntries(drafts))); } catch (e) {} };
+const PAGE_VERSION = "__PAGE_VERSION__";
+
+const regroup = (k, id, label) => api("api/group", {key: k, project: id, label}).then(refresh).catch(e => alert(e.message));
+
+// Make a node accept dropped session cards; target() gives {id, label} or null to cancel.
+function dropZone(node, target) {
+  node.addEventListener("dragover", e => { e.preventDefault(); node.classList.add("over"); });
+  node.addEventListener("dragleave", () => node.classList.remove("over"));
+  node.addEventListener("drop", e => {
+    e.preventDefault(); node.classList.remove("over");
+    const k = e.dataTransfer.getData("text/plain"), t = target();
+    if (k && t) regroup(k, t.id, t.label);
+  });
+}
+
+const ago = s => s < 90 ? `${Math.round(s)}s` : s < 5400 ? `${Math.round(s/60)}m` : s < 172800 ? `${Math.round(s/3600)}h` : `${Math.round(s/86400)}d`;
+const key = s => `${s.host}/${s.name}`;
+const store = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) {} };
+// Seen marks live on the server, so every device agrees.
+const markSeen = s => {
+  if (s.state !== "your_turn" || !s.done_at || !last || last.seen[key(s)] === s.done_at) return;
+  last.seen[key(s)] = s.done_at;  // show it at once; the next refresh confirms it
+  api("api/seen", {key: key(s), done_at: s.done_at}).catch(e => alert(e.message));
+};
+
+// Re-inserting a node resets the scroll position inside it, so move nodes only when the order changed.
+function setChildren(parent, kids) {
+  const cur = parent.children;
+  if (cur.length === kids.length && kids.every((k, i) => cur[i] === k)) return;
+  parent.replaceChildren(...kids);
+}
+
+function project(s) {
+  const moved = last && last.groups && last.groups[key(s)];
+  if (moved) return {...moved, moved: true};
+  const path = (s.cwd || "").replace(/\/\.claude\/worktrees\/.*$/, "");
+  let raw = null;
+  for (const re of ROOTS) { const m = path.match(re); if (m) { raw = m[1]; break; } }
+  raw = (raw || path.split("/").filter(Boolean).pop() || s.name).replace(/^\d+\.\s*/, "");
+  const id = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return {id: ALIASES[id] || id, label: raw.replace(/[_-]+/g, " ")};
+}
+
+// State comes from the transcript; the screen adds only permission dialogs, which the transcript cannot show.
+const lastAt = s => s.last_at || s.activity || 0;
+function flag(s, now) {
+  if (s.dialog || s.state === "needs_you" || s.screen_state === "needs_you") return "needs_you";
+  if (s.state === "working") return now - lastAt(s) > STALE ? "quiet" : "working";
+  if ((s.agents || []).length) return "background";
+  if (s.state === "your_turn") {
+    if (last.seen[key(s)] === s.done_at) return "seen";
+    return now - s.done_at > IDLE ? "idle" : "your_turn";
+  }
+  return lastAt(s) && now - lastAt(s) > IDLE ? "idle" : "ready";
+}
+
+function markdown(text) {
+  if (!window.marked || !window.DOMPurify) { const p = document.createElement("p"); p.style.whiteSpace = "pre-wrap"; p.textContent = text; return p.outerHTML; }
+  const html = DOMPurify.sanitize(marked.parse(text, {gfm: true, breaks: false}));
+  return html.replace(/<table>/g, '<div class="tbl"><table>').replace(/<\/table>/g, "</table></div>");
+}
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {});
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+const send = (s, action, text) => api("api/command", {host:s.host, session:s.name, action, text}).then(refresh).catch(e => alert(e.message));
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function makeCard(k) {
+  const c = {root: el("div","card")};
+  const top = el("div","top");
+  c.status = el("span","status"); c.dot = el("span","dot"); c.statusText = el("span"); c.status.append(c.dot, c.statusText);
+  c.name = el("span","name"); c.chip = el("span","chip"); c.ctx = el("span","chip"); c.age = el("span","age");
+  c.name.onclick = () => { if (!c.inSheet) { c.open = !c.open; render(); } };
+  c.moved = el("button","chip movedchip","moved ×"); c.moved.title = "Return to its folder's project";
+  c.moved.onclick = () => regroup(key(c.s), null);
+  top.append(c.status, c.name, c.chip, c.ctx, c.moved, c.age);
+  c.root.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", key(c.s)); e.dataTransfer.effectAllowed = "move"; dragging = true; c.root.classList.add("dragging"); document.body.classList.add("dragmode"); });
+  c.root.addEventListener("dragend", () => { dragging = false; c.root.classList.remove("dragging"); document.body.classList.remove("dragmode"); render(); });
+  c.cwd = el("div","cwd"); c.agents = el("div","agents"); c.turn = el("div","turn"); c.ask = el("div","ask"); c.ask.hidden = true;
+  c.working = el("div","spinline"); c.working.append(el("span","ic run"), el("span",null,"Working…"));
+  c.screenBox = el("details","screen"); c.screenBox.append(el("summary",null,"Screen")); c.screen = el("pre"); c.screenBox.append(c.screen);
+  const ctl = el("form","ctl");
+  const input = el("input"); input.placeholder = "Message this session"; input.autocomplete = "off";
+  input.value = drafts.get(k) || "";  // unsent text survives a rebuilt card
+  input.oninput = () => { drafts.set(k, input.value); saveDrafts(); };
+  ctl.append(input, el("button","b primary","Send"));
+  ctl.onsubmit = ev => { ev.preventDefault(); const t = input.value.trim(); if (t) { send(c.s, "send", t); input.value = ""; drafts.delete(k); saveDrafts(); } };
+  const keys = el("div","keys");
+  const btn = (label, fn, cls) => { const b = el("button", "b " + (cls || ""), label); b.type = "button"; b.onclick = fn; keys.append(b); return b; };
+  btn("Continue", () => send(c.s, "send", "continue"));
+  btn("Enter", () => send(c.s, "keys", "Enter"));
+  btn("1", () => send(c.s, "keys", "1"));
+  btn("2", () => send(c.s, "keys", "2"));
+  btn("Esc", () => send(c.s, "keys", "Escape"));
+  c.seenBtn = btn("Mark seen", () => { markSeen(c.s); render(); });
+  // Model and effort: picking one sends /model or /effort; the relay keeps your saved defaults.
+  const pick = (cls, opts, field) => {
+    const sel = el("select", "tune " + cls);
+    sel.append(...opts.map(([v, label]) => { const o = el("option", null, label); o.value = v; return o; }));
+    sel.onchange = () => { if (sel.value) send(c.s, "tune", JSON.stringify({[field]: sel.value})); sel.blur(); };
+    keys.append(sel); return sel;
+  };
+  c.modelSel = pick("m", [["", "model ?"], ...MODELS.map(m => [m, m])], "model");
+  c.effortSel = pick("e", [["", "effort: default"], ...EFFORTS.map(e => [e, "effort: " + e])], "effort");
+  keys.append(el("span","sep"));
+  btn("Clear", () => confirm(`Clear the context of ${c.s.name}?`) && send(c.s, "clear"));
+  btn("Kill", () => confirm(`Kill ${c.s.name} on ${c.s.host}? This ends the session.`) && send(c.s, "kill"), "danger");
+  c.cmds = el("div","cmds");
+  const dock = el("div","dock"); dock.append(ctl, keys, c.cmds);
+  c.root.append(top, c.cwd, c.agents, c.turn, c.ask, c.screenBox, dock);
+  return c;
+}
+
+function toolRow(it, i) {
+  const d = el("details","tr"); d.dataset.i = i;
+  const s = el("summary");
+  s.append(el("span", `ic ${it.st}`, it.st === "ok" ? "✓" : it.st === "err" ? "✕" : ""), el("span","tn",it.name.replace(/^mcp__[^_]+__/, "")), el("span","ts",it.sum || ""));
+  d.append(s, el("pre", null, it.detail || ""));
+  if (it.out) d.append(el("pre", "out", it.out));
+  return d;
+}
+
+// Draw a turn: prompt bubble, Markdown text, tool rows (3+ in a row fold into one line).
+// The view stays where the reader left it, unless they were at the end, where it follows new steps.
+function renderTurn(c, t) {
+  const sc = c.inSheet ? sheet : c.turn;
+  const nearEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40 || !c.turnRev;
+  const top = sc.scrollTop;
+  const open = new Set([...c.turn.querySelectorAll("details[open]")].map(d => d.dataset.i));
+  const out = [];
+  if (t.dropped) out.push(el("div","dropped",`${t.dropped} earlier steps not shown`));
+  if (t.prompt) out.push(el("div","u",t.prompt));
+  const items = t.items;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (it.k === "text") { const m = el("div","md"); m.innerHTML = markdown(it.text); out.push(m); continue; }
+    if (it.k === "note") { out.push(el("div","note",it.text)); continue; }
+    let j = i; while (j < items.length && items[j].k === "tool") j++;
+    const run = items.slice(i, j);
+    if (run.length < 3) run.forEach((r, n) => out.push(toolRow(r, i + n)));
+    else {
+      const g = el("details","tg"); g.dataset.i = "g" + i;
+      const counts = {}; run.forEach(r => { const n = r.name.replace(/^mcp__[^_]+__/, ""); counts[n] = (counts[n] || 0) + 1; });
+      const lastRun = run[run.length - 1], s = el("summary");
+      s.append(el("span","tc",`${run.length} tool calls · ${Object.entries(counts).map(([n, k]) => k > 1 ? `${n} ×${k}` : n).join(", ")}`));
+      if (lastRun.st === "run") s.append(el("span", "ic run"));
+      const rows = el("div","rows"); run.forEach((r, n) => rows.append(toolRow(r, i + n)));
+      g.append(s, rows); out.push(g);
+    }
+    i = j - 1;
+  }
+  out.push(c.working);
+  c.turn.replaceChildren(...out);
+  c.turn.querySelectorAll("details").forEach(d => { if (open.has(d.dataset.i)) d.open = true; });
+  sc.scrollTop = nearEnd ? sc.scrollHeight : top;
+}
+
+// The dialog on screen (a question or a permission prompt) becomes buttons; a click sends its keys.
+// The relay presses them only if the same dialog is still on screen.
+function drawAsk(c, d) {
+  const sig = d ? d.sig : "";
+  if (sig === c.askSig) return;  // keep the reader's picks and typing across refreshes
+  c.askSig = sig; c.ask.hidden = !d; c.ask.replaceChildren();
+  if (!d) return;
+  const answer = (keys, text) => {
+    c.ask.classList.add("sending");
+    send(c.s, "answer", JSON.stringify({sig, keys, text}));
+    setTimeout(() => { if (c.askSig === sig) c.ask.classList.remove("sending"); }, 15000);  // still open: allow a retry
+  };
+  if (d.tabs.length) {
+    const tabs = el("div","qtabs");
+    d.tabs.forEach(t => tabs.append(el("span", t.done ? "done" : null, (t.done ? "✓ " : "") + t.label)));
+    c.ask.append(tabs);
+  }
+  c.ask.append(el("div","qtext", d.text || "Choose an option"));
+  const opts = el("div","opts"), want = new Map();
+  for (const o of d.options) {
+    if (o.free) continue;
+    const b = el("button","opt"); b.type = "button";
+    b.append(el("span","ol", o.label)); if (o.desc && o.desc !== o.label) b.append(el("span","od", o.desc));
+    if (d.multi) {
+      want.set(o.n, o.checked); b.classList.toggle("on", o.checked);
+      b.onclick = () => { want.set(o.n, !want.get(o.n)); b.classList.toggle("on", want.get(o.n)); };
+    } else b.onclick = () => answer([String(o.n)]);
+    opts.append(b);
+  }
+  c.ask.append(opts);
+  const free = d.options.find(o => o.free);
+  if (free && !d.multi) {
+    const f = el("form","freeform"), inp = el("input","other"); inp.placeholder = "Or type an answer"; inp.autocomplete = "off";
+    f.append(inp, el("button","b","Send"));
+    f.onsubmit = ev => { ev.preventDefault(); if (inp.value.trim()) answer([String(free.n)], inp.value.trim()); };
+    c.ask.append(f);
+  }
+  if (d.multi) {
+    const next = el("button","b primary", d.tabs.length ? "Next" : "Done"); next.type = "button";
+    next.onclick = () => answer([...[...want].filter(([n, v]) => v !== d.options.find(o => o.n === n).checked).map(([n]) => String(n)), "Tab"]);
+    c.ask.append(next);
+  }
+}
+
+async function loadTurn(c, k, rev) {
+  if (c.loading) return;
+  c.loading = true;
+  try {
+    const t = await api("api/turn?key=" + encodeURIComponent(k));
+    if (t) renderTurn(c, t);
+    c.turnRev = rev;
+  } catch (e) {} finally { c.loading = false; }
+}
+
+function updateCard(c, s, f, now, commands) {
+  c.s = s;
+  c.root.className = `card ${f}` + (c.root.classList.contains("dragging") ? " dragging" : "");
+  c.root.draggable = DESKTOP.matches && !c.inSheet;
+  c.moved.hidden = !project(s).moved;
+  c.root.classList.toggle("compact", QUIET.has(f) && !c.open && !c.inSheet);
+  c.status.className = `status s-${f}`; c.dot.className = `dot d-${f}`;
+  const agents = s.agents || [];
+  c.statusText.textContent = LABEL[f] + (agents.length ? ` · ${agents.length} agent${agents.length > 1 ? "s" : ""}` : "");
+  c.name.textContent = s.name; c.chip.textContent = s.host;
+  c.ctx.hidden = s.context == null; c.ctx.textContent = `${s.context}% context`;
+  c.ctx.className = s.context != null && s.context < 15 ? "chip bad" : "chip";
+  const at = lastAt(s); c.age.textContent = at ? `${ago(now - at)} ago` : "";
+  c.cwd.textContent = s.cwd || "";
+  c.agents.hidden = !agents.length; c.agents.replaceChildren(...agents.map(a => el("span", null, "◌ " + a)));
+  // A permission dialog shows only on screen, so open it when the session needs you.
+  // A dialog gets its own buttons, so the screen opens only for a prompt the parser did not read.
+  if (f === "needs_you" && c.lastFlag !== f && !s.dialog) c.screenBox.open = true;
+  c.lastFlag = f;
+  c.turn.hidden = !s.turn_rev;
+  c.working.hidden = f !== "working";
+  if (s.turn_rev && s.turn_rev !== c.turnRev && !c.root.classList.contains("compact")) loadTurn(c, key(s), s.turn_rev);
+  c.screen.textContent = s.screen || "(no screen yet)";
+  drawAsk(c, s.dialog);
+  c.seenBtn.hidden = f !== "your_turn" || c.inSheet;
+  const tuned = s.tuned || {}, launch = s.launch || {};
+  const model = tuned.model || (launch.model && alias(s.model) === launch.model.replace("[1m]", "") ? launch.model : alias(s.model) || launch.model) || "";
+  const setSel = (sel, v) => { if (document.activeElement !== sel) { if (v && ![...sel.options].some(o => o.value === v)) { const o = el("option", null, sel === c.effortSel ? "effort: " + v : v); o.value = v; sel.append(o); } sel.value = v || ""; } };
+  setSel(c.modelSel, model); setSel(c.effortSel, tuned.effort || launch.effort || "");
+  const mine = commands.filter(x => x.host === s.host && x.session === s.name).slice(-3);
+  c.cmds.replaceChildren(...mine.map(x => el("div", x.status, `${x.action}${x.text && !["answer","tune"].includes(x.action) ? " “" + x.text.slice(0, 60) + "”" : ""}: ${x.status}${x.output ? " — " + x.output.slice(0, 160) : ""}`)));
+}
+
+// Phone layout: a tile per session that lights up when it needs you; tapping opens it full screen.
+function makeTile(k) {
+  const t = {root: el("button","tile")};
+  t.root.type = "button";
+  const top = el("div","ttop");
+  t.dot = el("span","dot"); t.label = el("span","tlabel"); t.age = el("span","tage");
+  top.append(t.dot, t.label, t.age);
+  t.proj = el("div","tproj"); t.name = el("div","tname"); t.host = el("div","thost"); t.snip = el("div","tsnip");
+  t.root.append(top, t.proj, t.name, t.snip, t.host);
+  t.root.onclick = () => openSheet(k);
+  return t;
+}
+
+function updateTile(t, s, f, now, label) {
+  t.root.className = `tile t-${f}`;
+  t.proj.textContent = label;
+  t.dot.className = `dot d-${f}`;
+  t.label.textContent = LABEL[f] + ((s.agents || []).length ? ` · ${s.agents.length}` : "");
+  t.age.textContent = lastAt(s) ? ago(now - lastAt(s)) : "";
+  t.name.textContent = s.name.replace(/^(mbp|klc)-/, "");
+  t.host.textContent = s.host + (s.context != null ? ` · ${s.context}% context` : "");
+  t.snip.textContent = s.snippet || "";
+}
+
+function openSheet(k) {
+  const c = cards.get(k) || makeCard(k); cards.set(k, c);
+  sheetKey = k; c.inSheet = true;
+  sheetBody.replaceChildren(c.root);
+  sheet.hidden = false; document.body.classList.add("sheet-open");
+  history.pushState({sheet: k}, "");
+  c.turnRev = null;  // re-draw for the full-screen layout and start at the newest step
+  render();
+  const s = last && last.sessions.find(x => key(x) === k);
+  if (s) markSeen(s);
+}
+
+function closeSheet() {
+  if (!sheetKey) return;
+  const c = cards.get(sheetKey);
+  if (c) { c.inSheet = false; c.turnRev = null; }
+  sheetKey = null; sheet.hidden = true; document.body.classList.remove("sheet-open");
+  sheetBody.replaceChildren();
+  render();
+}
+document.getElementById("back").onclick = () => history.back();
+addEventListener("popstate", closeSheet);
+MOBILE.addEventListener("change", () => { if (!MOBILE.matches && sheetKey) history.back(); render(); });
+
+function navButton(id) {
+  let n = navBtns.get(id);
+  if (!n) {
+    n = {b: el("button"), dot: el("span","dot"), pname: el("span","pname"), badge: el("span","badge"), count: el("span","count")};
+    n.b.append(n.dot, n.pname, n.badge, n.count);
+    n.b.onclick = () => { current = id; store("project", id); render(); window.scrollTo({top: 0}); };
+    if (id !== "all") dropZone(n.b, () => ({id, label: n.label}));
+    navBtns.set(id, n);
+  }
+  return n;
+}
+const fresh = el("div","newproj","＋ Drop here for a new project");
+dropZone(fresh, () => {
+  const label = (prompt("Name of the new project") || "").trim();
+  return label ? {id: "custom-" + label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label} : null;
+});
+
+function section(g) {
+  let x = sections.get(g.id);
+  if (!x) {
+    x = {sec: el("section","project"), h2: el("h2"), count: el("span")};
+    const head = el("div","phead"); head.append(x.h2, x.count);
+    x.sec.append(head);
+    dropZone(x.sec, () => ({id: x.id, label: x.label}));
+    sections.set(g.id, x);
+  }
+  x.id = g.id; x.label = g.label;
+  x.h2.textContent = g.label; x.count.textContent = `${g.rows.length} session${g.rows.length > 1 ? "s" : ""}`;
+  return x;
+}
+
+function render() {
+  if (!last) return;
+  const {now, sessions, hosts, commands} = last;
+  const hostNames = Object.keys(hosts).sort();
+  document.getElementById("sub").textContent = `${sessions.length} sessions · ${new Date(now*1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", second:"2-digit"})}`;
+  document.getElementById("hosts").replaceChildren(...hostNames.map(h => {
+    const lag = now - hosts[h].at, jobs = hosts[h].jobs;
+    return el("div", lag > 180 ? "bad" : null, `${h} · ${lag > 180 ? "relay silent " + ago(lag) : "live"}${jobs ? ` · ${jobs.length} SLURM jobs` : ""}`);
+  }));
+  const failed = hostNames.flatMap(h => (hosts[h].failed || []).map(j => ({h, ...j})));
+  const fb = document.getElementById("failed");
+  fb.replaceChildren();
+  if (failed.length) {
+    const b = el("div","banner"); b.append(el("b",null,`${failed.length} SLURM jobs failed in the last 24 h`));
+    const ul = el("ul"); failed.forEach(j => ul.append(el("li",null,`${j.h}: ${j.id} ${j.name} — ${j.state} after ${j.elapsed} (ended ${j.end})`)));
+    b.append(ul); fb.append(b);
+  }
+  const SPAWN_STATUS = {queued: "waiting for the relay", sent: "starting (up to 2 min)…", done: "done", failed: "failed", expired: "expired: relay did not pick it up in 10 min"};
+  const spawns = commands.filter(x => x.action === "spawn" && now - x.created < 3600).reverse();
+  document.getElementById("sp-log").replaceChildren(...spawns.map(x => {
+    let req; try { req = JSON.parse(x.text); } catch { req = {dir: x.text}; }
+    const row = el("div", `sp-row ${x.status}`);
+    row.append(el("span","sp-st", SPAWN_STATUS[x.status] || x.status), el("span","sp-what", `${x.host}: ${req.dir}${req.name ? " → " + req.name : ""}`), el("span","age", ago(now - x.created)));
+    const tail = (x.output || "").trim().split("\n").filter(l => l.trim()).slice(-2).join(" · ");
+    if (tail) row.append(el("div","sp-out", tail));
+    return row;
+  }));
+  const sel = document.getElementById("sp-host");
+  if (sel.options.length !== hostNames.length) sel.replaceChildren(...hostNames.map(h => el("option",null,h)));
+
+  // Group sessions into projects; order projects and sessions by urgency, then recency.
+  const rank = r => ORDER.indexOf(r.f), recent = r => lastAt(r.s);
+  const byRank = (a, b) => rank(a) - rank(b) || recent(b) - recent(a);
+  const groups = new Map();
+  for (const s of sessions) {
+    const p = project(s);
+    if (!groups.has(p.id)) groups.set(p.id, {...p, rows: []});
+    else if (p.label !== p.label.toLowerCase()) groups.get(p.id).label = p.label;  // prefer "Crosssell" over "crosssell"
+    groups.get(p.id).rows.push({s, f: flag(s, now)});
+  }
+  const list = [...groups.values()];
+  list.forEach(g => g.rows.sort(byRank));
+  list.sort((a, b) => byRank(a.rows[0], b.rows[0]));
+  if (current !== "all" && !groups.has(current)) current = "all";
+  document.body.classList.toggle("single", current !== "all");
+
+  const navOne = (id, label, rows) => {
+    const n = navButton(id); n.label = label;
+    const top = rows.length ? rows.reduce((m, r) => rank(r) < rank(m) ? r : m, rows[0]).f : "ready";
+    const needs = rows.filter(r => r.f === "needs_you").length;
+    n.b.className = id === current ? "on" : "";
+    n.dot.className = `dot d-${top}`; n.pname.textContent = label;
+    n.badge.hidden = !needs; n.badge.textContent = String(needs);
+    n.count.textContent = String(rows.length);
+    return n.b;
+  };
+  // Rebuilding the nav mid-drag would drop the drag targets, so wait for dragend.
+  if (!dragging) setChildren(document.getElementById("nav"), [navOne("all", "All projects", list.flatMap(g => g.rows)), ...list.map(g => navOne(g.id, g.label, g.rows)), fresh]);
+
+  const board = document.getElementById("board"), phone = MOBILE.matches;
+  // Moving a focused input blurs it and moves it under the cursor, so hold the order while someone types.
+  const typing = board.contains(document.activeElement) && document.activeElement.matches("input, textarea");
+  document.body.classList.toggle("phone", phone);
+  const keep = new Set(sessions.map(key));
+  for (const m of [cards, tiles]) for (const k of [...m.keys()]) if (!keep.has(k) && k !== sheetKey) m.delete(k);
+  if (sheetKey && !keep.has(sheetKey)) history.back();
+  const out = [];
+  if (!sessions.length) out.push(el("div","empty","No sessions reported yet. Relays send a heartbeat every minute."));
+  if (phone) {
+    // Phones get one grid, most urgent first; the project chips above filter it.
+    const rows = list.filter(g => current === "all" || g.id === current).flatMap(g => g.rows.map(r => ({...r, label: g.label}))).sort(byRank);
+    setChildren(phoneGrid, rows.map(({s, f, label}) => {
+      const k = key(s);
+      let t = tiles.get(k); if (!t) { t = makeTile(k); tiles.set(k, t); }
+      updateTile(t, s, f, now, label);
+      if (k === sheetKey) updateCard(cards.get(k), s, f, now, commands);
+      return t.root;
+    }));
+    if (sessions.length) out.push(phoneGrid);
+  }
+  for (const g of phone ? [] : list) {
+    if (current !== "all" && g.id !== current) continue;
+    const x = section(g), kids = [];
+    for (const {s, f} of g.rows) {
+      const k = key(s);
+      let c = cards.get(k); if (!c) { c = makeCard(k); cards.set(k, c); }
+      updateCard(c, s, f, now, commands);
+      kids.push(c.root);
+    }
+    if (!typing) setChildren(x.sec, [x.sec.firstChild, ...kids]);
+    out.push(x.sec);
+  }
+  if (!dragging && !typing) setChildren(board, out);
+}
+
+async function refresh() {
+  try {
+    const next = await api("api/state");
+    // A restarted server knows no sessions until each relay reports (up to a minute):
+    // keep the last known sessions of a host that has not reported yet.
+    if (last) for (const h of Object.keys(last.hosts)) if (!next.hosts[h]) {
+      next.hosts[h] = last.hosts[h];
+      next.sessions.push(...last.sessions.filter(s => s.host === h));
+    }
+    last = next;
+    // A new deploy: reload to run the new page, but never while someone types (drafts survive the reload).
+    const a = document.activeElement;
+    if (next.version !== PAGE_VERSION && !(a && a.matches("input, textarea, select"))) { location.reload(); return; }
+    render();
+  }
+  catch (e) { document.getElementById("sub").textContent = `Cannot reach the dashboard API: ${e.message}`; }
+}
+
+document.getElementById("spawn").onsubmit = ev => {
+  ev.preventDefault();
+  const v = id => document.getElementById(id).value.trim();
+  if (!v("sp-dir")) return;
+  api("api/command", {host: v("sp-host"), action: "spawn", text: JSON.stringify({dir: v("sp-dir"), name: v("sp-name"), model: v("sp-model"), effort: v("sp-effort")})})
+    .then(() => { document.getElementById("sp-dir").value = document.getElementById("sp-name").value = ""; refresh(); }).catch(e => alert(e.message));
+};
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
