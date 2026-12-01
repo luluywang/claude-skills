@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Bulk AI-detection over many files.
+"""Bulk mode: cheap AI-detection over many files.
 
-Packs every file into as few bulk jobs as the billable-unit limit allows,
-polls to terminal, pages through the results, and prints one row per file.
+Uses Pangram 3 (the "pangram-3" selector, 1,000-word units) through the /bulk
+endpoint, which is the cheapest path the API offers. Packs every file into as
+few bulk jobs as the billable-unit limit allows, polls to terminal, pages
+through the results, and prints one row per file.
 
   pangram_bulk.py chapter*.md
   pangram_bulk.py drafts/*.md --csv out.csv
   pangram_bulk.py --resume blk_123
 
-Each file is submitted whole. pangram-4 scores per token and returns labelled
-windows, so localization comes from the model rather than from splitting the
-input. Item IDs are file labels, so every row maps back to its source.
+Each file is submitted whole. Item IDs are file labels, so every row maps back
+to its source. Pangram 3 gives a usable per-file verdict but does not localize
+passages; re-check flagged files with pangram_check.py (priority mode).
 """
 
 import argparse
@@ -21,6 +23,7 @@ import time
 from pathlib import Path
 
 from pangram_api import (
+    BULK_MODEL,
     BULK_UNIT_LIMIT,
     MIN_WORDS,
     billable_units,
@@ -194,11 +197,11 @@ def write_csv(rows, dest):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Bulk AI-detection over many files or one long document.")
+        description="Bulk mode: cheap Pangram 3 screen over many files.")
     ap.add_argument("files", nargs="*", help="text files to check")
-    ap.add_argument("--model", default="pangram-4",
-                    help="model name (default: 'pangram-4'; 'default' is the older, "
-                         "cheaper, much less sensitive model)")
+    ap.add_argument("--model", default=BULK_MODEL,
+                    help=f"model name (default: '{BULK_MODEL}', the cheapest; "
+                         "'pangram-4' bills 100-word units instead of 1,000)")
     ap.add_argument("--resume", metavar="BULK_ID",
                     help="fetch results of an existing job instead of submitting")
     ap.add_argument("--csv", metavar="PATH", help="also write results to a CSV")

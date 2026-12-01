@@ -15,11 +15,18 @@ DEFAULT_KEY_FILE = Path.home() / "Dropbox" / "Claude" / "pangram" / "pangram.api
 # Segments shorter than this are rejected or scored unreliably by the API.
 MIN_WORDS = 50
 
+# The two modes of this skill. Priority: Pangram 4 through single /task calls,
+# submitted concurrently. Bulk: Pangram 3 through the /bulk endpoint, which
+# carries Pangram's 20% bulk discount. ("default" is NOT Pangram 3: on
+# 2026-12-01 it returned version 4.1.)
+PRIORITY_MODEL = "pangram-4"
+BULK_MODEL = "pangram-3"
+
 # Billable units per bulk request, and the word block that defines a unit.
-# One unit = one *started* block per item, minimum one unit per item.
+# One unit = one *started* block per item, minimum one unit per item:
+# 1,000 words for Pangram 3, 100 words for every Pangram 4 selector
+# (pangram-4, pangram-4.1, and "default", which now resolves to 4.1).
 BULK_UNIT_LIMIT = 1000
-MODEL_BLOCK_WORDS = {"pangram-4": 100}
-DEFAULT_BLOCK_WORDS = 1000
 
 
 def resolve_key(cli_key=None):
@@ -53,7 +60,8 @@ def request(method, path, key, body=None, params=None, timeout=60):
         hint = {
             401: " (check the API key)",
             402: " (account is out of credits)",
-            403: " (model not enabled for this key, or job owned by another key)",
+            403: " (model not enabled for this key, or job owned by another key;"
+                 " pangram-3 needs Pangram to enable it on the account)",
             413: " (bulk request over the billable-unit limit)",
             404: " (job not found, or older than the 48h retention window)",
         }.get(e.code, "")
@@ -63,7 +71,7 @@ def request(method, path, key, body=None, params=None, timeout=60):
 
 
 def block_words(model):
-    return MODEL_BLOCK_WORDS.get(model, DEFAULT_BLOCK_WORDS)
+    return 1000 if model.startswith("pangram-3") else 100
 
 
 def billable_units(word_count, model):

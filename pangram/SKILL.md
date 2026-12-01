@@ -15,10 +15,39 @@ description: >
 Runs text through [Pangram](https://docs.pangram.com)'s detection API and reports
 which passages read as machine-written.
 
-## Usage
+## Two modes
+
+| | Priority | Bulk |
+|---|---|---|
+| Script | `scripts/pangram_check.py` | `scripts/pangram_bulk.py` |
+| Model | `pangram-4` (Pangram 4) | `pangram-3` (Pangram 3) |
+| Endpoint | one `/task` call per document, all sent at once | `/bulk` jobs (Pangram's 20% bulk discount) |
+| Billing unit | 100 words | 1,000 words |
+| Output | verdict plus localized flagged passages | one row per file: verdict, AI share, top window |
+| Use for | a draft the user is revising now; anything where passages matter | a cheap screen over many files |
+
+Pangram's API has no priority or service-tier field (checked against
+docs.pangram.com, 2026-12-01). "Priority" here means Pangram 4 through
+direct `/task` calls, which skip the bulk queue and poll every second. "Bulk"
+means the cheapest path the API offers: Pangram 3 through `/bulk`.
+
+**Model access (checked 2026-12-01).** The current key can run `default`,
+`pangram-4` and `pangram-4.1` only, and all three return version 4.1:
+`default` is *not* Pangram 3 any more. `pangram-3` returns 403 "Requested
+model is not enabled for this API key" until Pangram enables it on the
+account. Until then, bulk mode fails at submit. Run bulk at Pangram 4 with
+`--model pangram-4`: it still gets the bulk discount, at 100-word units.
+
+Pick the mode from the request. One to a few documents, or "check this
+draft": priority. A directory, a corpus, or "screen all of these": bulk.
+Then re-run the files that bulk flags through priority to locate the
+passages.
+
+### Priority mode
 
 ```bash
 python3 scripts/pangram_check.py draft.md              # check a file
+python3 scripts/pangram_check.py ch1.md ch2.md ch3.md  # several, in parallel
 pbpaste | python3 scripts/pangram_check.py             # check the clipboard
 python3 scripts/pangram_check.py --text "..."          # check inline text
 python3 scripts/pangram_check.py draft.md --dashboard  # get a shareable link
@@ -26,29 +55,21 @@ python3 scripts/pangram_check.py draft.md --json       # raw API response
 python3 scripts/pangram_check.py --models              # list available models
 ```
 
-Options: `--model` (`pangram-4` or `default`), `--show-human` to also print
-human-labeled passages, `--poll` / `--timeout` for the async poll loop.
+Options: `--model`, `--show-human` to also print human-labeled passages,
+`--poll` / `--timeout` for the poll loop. Up to 8 documents run at once.
 
-Documents are always submitted whole. There is no chunking option: `pangram-4`
+Documents are always submitted whole. There is no chunking option: Pangram 4
 scores per token and returns labelled windows, so localization comes from the
 model. Do not hand-split input to try to improve it.
 
-**Use `pangram-4`.** It is the default in both scripts. The older `default`
-model is roughly ten times cheaper per word and much less sensitive — on a
-2,000-word document that was half machine-written with one clean seam, it
-returned "Human Written" and missed the AI half entirely, while `pangram-4`
-found the seam within 19 characters. Only reach for `default` when cost
-genuinely dominates and you just want a coarse screen.
-
-`pangram_check.py` makes one API call, so it fits single-document checks. For a
-directory of drafts, use the bulk script instead — it packs every file into as
-few jobs as the unit limit allows.
+### Bulk mode
 
 ```bash
-python3 scripts/pangram_bulk.py chapter*.md              # one row per file
-python3 scripts/pangram_bulk.py drafts/*.md --csv out.csv     # spreadsheet
-python3 scripts/pangram_bulk.py drafts/*.md --dry-run     # cost first
-python3 scripts/pangram_bulk.py --resume blk_123         # refetch a past job
+python3 scripts/pangram_bulk.py chapter*.md                  # one row per file
+python3 scripts/pangram_bulk.py drafts/*.md --csv out.csv    # spreadsheet
+python3 scripts/pangram_bulk.py drafts/*.md --dry-run        # cost first
+python3 scripts/pangram_bulk.py --resume blk_123             # refetch a past job
+python3 scripts/pangram_bulk.py drafts/*.md --model pangram-4  # bulk at Pangram 4
 ```
 
 Bulk prints a table (item, verdict, AI%, top score, confidence), then the most
@@ -58,13 +79,16 @@ source.
 
 Always `--dry-run` first on anything large: it prints the item count and
 billable units without spending them. A unit is one started word block per item
-— 100 words for `pangram-4`, 1,000 words for `default`, minimum one unit per
-item — capped at 1,000 units per job. The script splits oversized runs across
-multiple jobs automatically.
+(1,000 words for Pangram 3, 100 for Pangram 4, minimum one unit per item),
+capped at 1,000 units per job. The script splits oversized runs across multiple
+jobs automatically. Pangram 3 costs about one tenth of Pangram 4 for the same
+text: a 40k-word paper is 40 units rather than 400.
 
-`pangram-4` costs about ten times what `default` does for the same text: a
-40k-word paper is 400 units rather than 40. That is the price of the
-localization, and it is usually worth paying.
+Pangram 3 is much less sensitive. On a 2,000-word document that was half
+machine-written with one clean seam, it returned "Human Written" and missed
+the AI half entirely, while Pangram 4 found the seam within 19 characters.
+So a bulk "Human Written" row is weak evidence. Use bulk to rank files, not to
+clear them.
 
 Both scripts use only the Python standard library — no `pip install` needed.
 Shared helpers live in `scripts/pangram_api.py`.
@@ -88,7 +112,7 @@ or paste it into a commit.
 - **Flagged passages** — each window's label, `ai_assistance_score` (0–1,
   higher = more AI-like), confidence, character range, and an excerpt.
 
-Under `pangram-4` the per-window labels **do** localize, and localize well.
+Under Pangram 4 the per-window labels **do** localize, and localize well.
 The model scores every token and aggregates over overlapping 512-token windows,
 so a single submission can come back split into correctly-labeled spans. Tested
 locally on a document with a known seam at char 8,724 — 1,300 words of human
@@ -96,8 +120,9 @@ prose followed by 670 words of AI: `pangram-4` split at 8,705, labeled the human
 side 0.02 and the AI side 0.98 both at High confidence, and reported 32% AI
 against a true 34% by word count. This is the main reason to prefer it.
 
-Under the older `default` model the windows are *not* a reliable map, which is
-why earlier versions of this skill said so. On that same seam document `default`
+Under Pangram 3 the windows are *not* a reliable map, which is
+why earlier versions of this skill said so. On that same seam document Pangram 3 (tested
+as `default`, before that selector moved to 4.1)
 called the whole thing Human Written across six windows and located nothing.
 
 The failure mode that survives in `pangram-4` runs the *opposite* direction from
