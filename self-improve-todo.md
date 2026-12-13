@@ -11,7 +11,7 @@ Generated: 2026-02-27
 ## taskmaster
 
 - [ ] **P2** — Add diagnostic command: create `taskmaster-check.sh` to verify hook installation, check log path, and print recent trigger history; update block message to name failing checklist items *(Low)*
-- [ ] **P9** — Add multi-skill integration guidance: document how taskmaster interacts with econ_ra and copyedit completion semantics in SKILL.md *(Low)*
+- [ ] **P9** — Add multi-skill integration guidance: document how taskmaster interacts with copyedit completion semantics in SKILL.md *(Low)*
 
 ## new: writing_standards
 

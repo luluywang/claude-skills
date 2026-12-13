@@ -43,7 +43,7 @@ Write to `OUTPUT_FILE`. If the file already exists, append a new dated section r
 
 ### Per-Skill Pain Points
 
-#### econ_ra
+#### regmonkey
 - [Finding 1 with evidence count]
 - [Finding 2]
 

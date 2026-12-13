@@ -134,7 +134,7 @@ self-improve-cache/
 ├── manifest.json          # Processed files, last_run_date, and skills usage registry
 ├── docket.md              # Persistent backlog: all proposals with status tracking
 ├── skill-analysis/
-│   ├── econ_ra.md         # Per-skill findings (Phase 2A output)
+│   ├── copyedit.md        # Per-skill findings (Phase 2A output)
 │   ├── copyedit.md
 │   └── ...
 ├── sessions/
@@ -152,7 +152,7 @@ self-improve-cache/
   "last_updated": "2026-02-27T...",
   "last_run_date": "2026-02-27T...",
   "skills": {
-    "econ_ra":  {"sessions": 42, "last_seen": "2026-02-27"},
+    "copyedit": {"sessions": 42, "last_seen": "2026-02-27"},
     "copyedit": {"sessions": 18, "last_seen": "2026-01-15"}
   },
   "processed": {

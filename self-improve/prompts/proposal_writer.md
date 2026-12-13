@@ -15,7 +15,7 @@ You receive:
 
 ### Step 1 — Read all inputs
 - Read `AGGREGATE_FILE`
-- Read `SKILL.md` for each existing skill (econ_ra, copyedit, parsepdf, revisions, taskmaster, self-improve)
+- Read `SKILL.md` for each existing skill (copyedit, parsepdf, revisions, taskmaster, self-improve)
 - Read `DOCKET_FILE` — note all **pending** entries (target + title) to avoid proposing duplicates
 
 ### Step 2 — Generate proposals
@@ -63,7 +63,7 @@ Based on: aggregate report from {date}
 Rank proposals by: (evidence count × impact) ÷ effort. Lead with high-evidence, low-effort wins.
 
 ### Constraints
-- Be specific. Vague proposals ("improve econ_ra") are not acceptable.
+- Be specific. Vague proposals ("improve copyedit") are not acceptable.
 - Each proposal must name exact files to modify.
 - Type B proposals must include a proposed directory structure.
 - Maximum 10 proposals. Quality over quantity.

@@ -2,7 +2,7 @@
 # find_skill_sessions.sh — find log sessions per skill, output JSON map by skill.
 #
 # Usage: python3 find_skill_sessions.sh [logs_dir]
-# Output: JSON object {"econ_ra": ["path1", ...], "copyedit": [...], ...}
+# Output: JSON object {"copyedit": ["path1", ...], "revisions": [...], ...}
 #
 # Routing priority:
 #   1. If manifest digest has skill_invocations for a file, use that (authoritative).
@@ -27,7 +27,7 @@ MANIFEST_PATH = Path.home() / "Library/CloudStorage/Dropbox/claude-logs/self-imp
 # Claude project directory — sessions with this cwd are "construction" sessions.
 CLAUDE_PROJECT_DIR = str(Path.home() / "Library/CloudStorage/Dropbox/Documents/Economics/Projects/Claude")
 
-SKILLS = ["econ_ra", "copyedit", "parsepdf", "revisions", "taskmaster"]
+SKILLS = ["copyedit", "parsepdf", "revisions", "taskmaster"]
 
 if not LOGS_DIR.exists():
     print("{}", file=sys.stderr)
@@ -36,7 +36,7 @@ if not LOGS_DIR.exists():
 # ------------------------------------------------------------------
 # Load manifest digest (may be absent).
 # Structure: {"files": {"rel/path.jsonl": {"digested": true,
-#                                           "skill_invocations": ["econ_ra", ...], ...}}}
+#                                           "skill_invocations": ["copyedit", ...], ...}}}
 # ------------------------------------------------------------------
 manifest_digest: dict[str, dict] = {}
 if MANIFEST_PATH.exists():

@@ -121,7 +121,7 @@ def main():
     parser.add_argument("--set-last-run-date", action="store_true",
                         help="Set last_run_date to current UTC time")
     parser.add_argument("--update-skills", default=None,
-                        help='JSON object of {skill: session_count} to merge, e.g. \'{"econ_ra": 5}\'')
+                        help='JSON object of {skill: session_count} to merge, e.g. \'{"copyedit": 5}\'')
     parser.add_argument("--generate-todos", default=None, metavar="PROPOSALS_FILE",
                         help="Read proposals file and write todos_{YYYYMMDD}.md alongside it")
     args = parser.parse_args()

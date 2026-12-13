@@ -3,7 +3,7 @@
 # evals/ folders stay in the repo: they hold true answers the installed skill must not see.
 # Safe to re-run: this is the one update button. ~/.claude/CLAUDE.md is per machine and not managed here.
 # Usage: ./install.sh           (all skills)
-#        ./install.sh econ_ra   (single skill)
+#        ./install.sh copyedit  (single skill)
 
 set -euo pipefail
 

@@ -82,16 +82,16 @@ Spawn a **Haiku subagent** with `@prompts/skill_analyst.md`, passing:
 - `SKILL_DIR`: `{SKILLS_DIR}`
 - `OUTPUT_FILE`: `{CACHE_DIR}/skill-analysis/{skill_name}.md`
 
-Output: `--- [2A] econ_ra: analyzed N sessions → self-improve-cache/skill-analysis/econ_ra.md`
+Output: `--- [2A] copyedit: analyzed N sessions → self-improve-cache/skill-analysis/copyedit.md`
 
 **After all subagents return**, record skill session counts in the manifest:
 
 Build a JSON object `{skill: session_count}` for every skill that had ≥1 session in the Phase 1 list, then run:
 ```bash
-python3 {SKILL_DIR}/scripts/update_manifest.py --update-skills '{"econ_ra": 5, "copyedit": 2}'
+python3 {SKILL_DIR}/scripts/update_manifest.py --update-skills '{"copyedit": 5, "revisions": 2}'
 ```
 
-Output: `--- [2A] Skills updated in manifest: econ_ra=5, copyedit=2`
+Output: `--- [2A] Skills updated in manifest: copyedit=5, revisions=2`
 
 ---
 
@@ -104,7 +104,7 @@ If >0 unmatched files:
 **Session analyst Haiku subagents (batches of ≤10)**:
 Spawn **Haiku subagents** with `@prompts/session_analyst.md`, passing:
 - `SESSION_FILES`: batch of ≤10 file paths
-- `EXISTING_SKILLS`: econ_ra, copyedit, parsepdf, revisions, taskmaster
+- `EXISTING_SKILLS`: copyedit, parsepdf, revisions, taskmaster
 - `OUTPUT_DIR`: `{CACHE_DIR}/sessions/`
 
 Each subagent handles its own extraction internally and returns a JSON list of `{rel_path, summary_file}` pairs.
