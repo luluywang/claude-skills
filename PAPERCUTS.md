@@ -37,3 +37,4 @@
 - 2026-12-01: Adding a Pangram 3 bulk mode to the pangram skill. The skill assumed the `default` selector was the cheap Pangram 3 model, but `default` now silently returns version 4.1, and `GET /models` does not list `pangram-3` (only a 422 error on a bad name reveals it exists; it then returns 403 for this key).
 
 - 2026-12-13: While removing econ_ra I ran `bash -n` on `self-improve/scripts/find_skill_sessions.sh` and got a syntax error. The file is Python with a `.sh` extension; renaming it to `.py` would stop this confusion.
+- 2026-12-13: Skill folders deleted in Finder stayed on GitHub and in `~/.claude/skills/`. Nothing commits a local delete, and `install.sh` only copies; it never removes an installed skill whose repo folder is gone.
