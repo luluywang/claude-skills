@@ -6,7 +6,7 @@ description: Iterative micro-theory proof writing with an actor-critic loop. At 
 # prove-loop
 
 Statement-and-persona-driven iterative proof writing for micro-theory
-results in LaTeX. Mirrors `write-loop`'s actor-critic structure but the
+results in LaTeX, using an actor-critic loop. The
 rubric is mathematical: every symbol defined, every assumption used, every
 step justified, lemmas proved before they are invoked, envelope-theorem
 regularity conditions verified rather than asserted.
@@ -182,10 +182,10 @@ Deletes `current/` so the next invocation starts fresh.
 ## Model choice
 
 - **Actor: Opus.** Writing a structured proof while preserving the
-  user's intended argument is the hard step. Matches `write-loop`.
+  user's intended argument is the hard step.
 - **Critic: Sonnet.** Rubric-bound evaluation against the structure rules
   and the envelope checklist is well within Sonnet's range, and critic
-  independence from actor is preserved. Matches `slides`/`write-loop`.
+  independence from actor is preserved.
 
 ---
 

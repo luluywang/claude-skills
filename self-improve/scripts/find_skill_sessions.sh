@@ -27,7 +27,7 @@ MANIFEST_PATH = Path.home() / "Library/CloudStorage/Dropbox/claude-logs/self-imp
 # Claude project directory — sessions with this cwd are "construction" sessions.
 CLAUDE_PROJECT_DIR = str(Path.home() / "Library/CloudStorage/Dropbox/Documents/Economics/Projects/Claude")
 
-SKILLS = ["copyedit", "parsepdf", "revisions", "taskmaster"]
+SKILLS = ["copyedit", "parsepdf", "revisions"]
 
 if not LOGS_DIR.exists():
     print("{}", file=sys.stderr)

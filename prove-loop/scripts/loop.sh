@@ -1,6 +1,6 @@
 #!/bin/bash
 # loop.sh — Actor-critic iteration state for prove-loop.
-# Adapted from write-loop/scripts/loop.sh. State + artifacts live under
+# State + artifacts live under
 # prove-loop/current/ (relative to the invoked CWD by default).
 #
 # Usage:

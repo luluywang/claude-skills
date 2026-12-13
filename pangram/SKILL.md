@@ -156,7 +156,7 @@ When the user is trying to make a draft read as less AI-generated:
    source file.
 3. Rewrite only the flagged spans. The `writing_standards` skill
    (`ai_detection_rules.md`, `vocabulary_ban_list.md`) has the concrete tells to
-   remove; `/write-loop` runs a rewrite/critique loop against them.
+   remove.
 4. Re-run the check on the revision to confirm the score moved.
 
 Do not treat a "Human Written" verdict as a goal in itself — a detector score is

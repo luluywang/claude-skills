@@ -8,11 +8,6 @@ Generated: 2026-02-27
 - [ ] **P5** — Add mandatory post-reflow verification: make `reflow_verify.prompt` a required step in master orchestration; add math-environment and LaTeX-command integrity checks *(Low)*
 - [ ] **P10** — Prevent orchestrator context bloat during reflow dispatch: update `master.prompt` to pass file paths only, not file contents, to the reflow script *(Low)*
 
-## taskmaster
-
-- [ ] **P2** — Add diagnostic command: create `taskmaster-check.sh` to verify hook installation, check log path, and print recent trigger history; update block message to name failing checklist items *(Low)*
-- [ ] **P9** — Add multi-skill integration guidance: document how taskmaster interacts with copyedit completion semantics in SKILL.md *(Low)*
-
 ## new: writing_standards
 
 - [ ] **P3** — Create shared writing standards skill: merge copyedit and revisions writing quality rules into a canonical shared reference; update both skills to reference it *(Medium)*
@@ -24,4 +19,4 @@ Generated: 2026-02-27
 
 ## cross-cutting
 
-- [ ] **P7** — Add silent-failure guardrails: establish convention for non-zero exit codes + JSON error objects on stderr; implement in copyedit reflow script and taskmaster hook scripts *(Medium)*
+- [ ] **P7** — Add silent-failure guardrails: establish convention for non-zero exit codes + JSON error objects on stderr; implement in copyedit reflow script *(Medium)*
