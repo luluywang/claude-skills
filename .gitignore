@@ -18,8 +18,6 @@ claude-logs
 # Academics are cagey about AI referees — keep source out of the repo
 referee/
 
-# Stale local git backup directory
-.git-backup/
 
 # Python bytecode
 __pycache__/
