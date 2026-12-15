@@ -86,7 +86,7 @@ Run `validate.sh` after any change to `generate.py` or to the truth in `cases.js
 ## Run the skill on a case
 
 ```bash
-bash ~/Library/CloudStorage/Dropbox/Claude/analysis_standards/evals/run_eval.sh regmonkey did_staggered_het
+bash ~/Research_Local/skills/analysis_standards/evals/run_eval.sh regmonkey did_staggered_het
 ```
 
 This generates the data into a fresh folder, runs `/regmonkey` headless on the case's

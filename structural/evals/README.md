@@ -89,5 +89,5 @@ Expected: every `correct` row scores 1.0, and every `naive` row fails at least o
 To run the skill itself on one case (one headless Claude session plus one judge call):
 
 ```bash
-bash ~/Library/CloudStorage/Dropbox/Claude/analysis_standards/evals/run_eval.sh structural ddc_beta
+bash ~/Research_Local/skills/analysis_standards/evals/run_eval.sh structural ddc_beta
 ```

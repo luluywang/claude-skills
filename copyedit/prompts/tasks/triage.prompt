@@ -74,7 +74,7 @@ Do not edit any `.tex` file during triage.
 ## Auto
 
 1. Precondition: `notes/triage.json` exists and contains items in the `auto` queue. If it does not, run Triage first.
-2. Compile command: use the project's compile command from its `CLAUDE.md` (for example `cd <dir> && latexmk -pdf -interaction=nonstopmode main.tex`). If none is documented, skip compilation and say so.
+2. Compile command: use the project's compile command from its `AGENTS.md` (for example `cd <dir> && latexmk -pdf -interaction=nonstopmode main.tex`). If none is documented, skip compilation and say so.
 3. Run:
    ```bash
    python <skill>/scripts/triage.py apply --queue auto --compile "<command>"

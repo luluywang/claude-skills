@@ -33,7 +33,7 @@ export SKILL_DIR=~/.claude/skills/plumber
 /plumber status [dir]    — Quick staleness check (no subagent, just mtime comparison)
 /plumber makefile [dir]  — Generate/update Makefile from discovered DAG
 /plumber dry [dirs...]   — Find duplicate data builds across directories
-/plumber restructure [dir] — Move files to the RA-guide layout, slim code/ and output/, set up git and CLAUDE.md/AGENTS.md
+/plumber restructure [dir] — Move files to the RA-guide layout, slim code/ and output/, set up git and AGENTS.md
 /plumber reset           — Clear cached DAG
 ```
 
@@ -111,8 +111,8 @@ logs/                      logs from runs
 .gitignore                 git covers code/ and output/, never data/
 ```
 Also from the guide: lowercase file names with letters, digits, underscores; no
-absolute paths outside one settings file; a Makefile. Root may keep README, CLAUDE.md,
-PAPERCUTS.md, TODO.md, env files, and folders of notes, writing, literature, slides, spec.
+absolute paths outside one settings file; a Makefile. Root may keep README, AGENTS.md, CLAUDE.md,
+DIARY.md, TODO.md, env files, and folders of notes, writing, literature, slides, spec.
 
 Folder content rules (`scripts/layout_rules.py`, one implementation used by the plan, the
 audit, and the pre-commit hook): an output is either a table or a graph. `output/` holds only
@@ -186,7 +186,7 @@ audit, and the pre-commit hook): an output is either a table or a graph. `output
    hook that rejects files over 2 MB, `.jsonl` files, and files that break the folder content
    rules (so a `.csv` cannot enter `output/` or `writing/` through the `!/output/` whitelist), and makes the first commit when the
    repo has none. It also writes the layout rules (`templates/agent_layout.md`) into
-   CLAUDE.md and AGENTS.md between `plumber:layout` markers, so agents keep files in the
+   AGENTS.md between `plumber:layout` markers (CLAUDE.md links to AGENTS.md), so agents keep files in the
    right folders. Re-running it replaces that block in place. The hook lives in `.git/hooks`
    and is not versioned, so re-run `repo_setup.py` on each new clone.
    Offer one settings file in `code/` for absolute paths, and `/plumber makefile`, as

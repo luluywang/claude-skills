@@ -36,7 +36,7 @@ the goal, the user's corrections, and what already failed. Read it before anythi
 
 Spend a few minutes, not an hour. The user is tired.
 
-1. **Read the context.** The conversation so far; the project's `CLAUDE.md`, notes, and README; `git
+1. **Read the context.** The conversation so far; the project's `AGENTS.md`, the newest entries of its `DIARY.md`, notes, and README; `git
    log -15` and `git status`; any plan or notes file the user named. On Quest, also `squeue -u $USER`.
 2. **Write the charter** to yourself (it goes in PLAN.md in Phase 2):
    - The goal in one sentence, as a question the night should answer.

@@ -96,7 +96,7 @@ Shared helpers live in `scripts/pangram_api.py`.
 ## Auth
 
 The API key is read in this order: `--api-key`, `$PANGRAM_API_KEY`,
-`$PANGRAM_API_KEY_FILE`, then `~/Dropbox/Claude/pangram/pangram.api`. The key
+`$PANGRAM_API_KEY_FILE`, then `~/Research_Local/skills/pangram/pangram.api`. The key
 file is already in place, so no setup is normally required. Never print the key
 or paste it into a commit.
 

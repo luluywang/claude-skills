@@ -241,7 +241,7 @@ After the self-screen, fill `## Top 20: start here`. Rank by **how much the issu
 
 1. **Claims that outrun the evidence.** Headline numbers stated without the body's own caveats, validation verbs ("replicates", "matches", "confirms") stronger than the reported fit, welfare or causal language the paper disclaims elsewhere, the same number used for two different quantities. Weight abstract and intro occurrences highest.
 2. **Correctness and precision.** Math or likelihood statements that are wrong in some case, objects described as something they are not (a correlation read as a probability, a restricted model called independence), identification described as a residual, inferences that do not follow from the reported statistic.
-3. **Project-rule violations** from the project's CLAUDE.md (section boundaries, notation rules, number annotation).
+3. **Project-rule violations** from the project's AGENTS.md (section boundaries, notation rules, number annotation).
 4. **Structure.** Length, duplicated passages across sections, misplaced content.
 5. **Systemic style.** Only as clusters (for example "about 25 body-prose colons, concentrated in intro and reducedform"), never one item per sentence.
 

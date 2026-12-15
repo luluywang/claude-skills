@@ -41,3 +41,6 @@ pangram/pangram.api
 
 # Eval reference solutions are part of the skills (the top-level reference/ stays ignored)
 !*/evals/reference/
+
+# Local Claude Code settings
+.claude/settings.local.json

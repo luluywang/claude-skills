@@ -12,8 +12,9 @@ Steps (dry run prints them; --apply does them):
 4. Install .git/hooks/pre-commit: rejects staged files over --max-mb, staged .jsonl files,
    and staged files that break the output/ and writing/ rules in layout_rules.py
    (e.g. a .csv in output/tables/, anything in output/analysis/, a .csv in writing/).
-5. Write the layout block (templates/agent_layout.md) into CLAUDE.md and AGENTS.md,
-   creating either file if missing. Re-runs replace the block in place.
+5. Write the layout block (templates/agent_layout.md) into AGENTS.md, creating it if missing.
+   Re-runs replace the block in place. If CLAUDE.md is missing, link it to AGENTS.md
+   (a symlink; in Dropbox or Overleaf folders the one line `@AGENTS.md`).
 6. If the repo has no commits, stage everything the whitelist allows and make the first commit.
 """
 
@@ -28,7 +29,7 @@ from layout_rules import hook_case_lines  # noqa: E402
 from lightweight_audit import audit, sizes  # noqa: E402
 
 SKILL = Path(__file__).resolve().parents[1]
-ROOT_FILES = ["README.md", "CLAUDE.md", "AGENTS.md", "PAPERCUTS.md", "TODO.md", "Makefile",
+ROOT_FILES = ["README.md", "CLAUDE.md", "AGENTS.md", "DIARY.md", "TODO.md", "Makefile",
               "Project.toml", "Manifest.toml", "environment.yml", "renv.lock",
               "requirements.txt", "pyproject.toml", ".Rprofile"]
 GI_START, GI_END = "# >>> plumber layout", "# <<< plumber layout"
@@ -105,11 +106,15 @@ def main():
 
     # 2. agent docs
     layout = (SKILL / "templates" / "agent_layout.md").read_text().replace("{MAX_MB}", str(a.max_mb))
-    docs = {}
-    for name in ("CLAUDE.md", "AGENTS.md"):
-        p = root / name
-        docs[p] = replace_block(p.read_text() if p.exists() else "", MD_START, MD_END, layout)
-        print(f"[{tag}] {'update' if p.exists() else 'create'} {name} layout block")
+    p = root / "AGENTS.md"
+    docs = {p: replace_block(p.read_text() if p.exists() else "", MD_START, MD_END, layout)}
+    print(f"[{tag}] {'update' if p.exists() else 'create'} AGENTS.md layout block")
+    claude = root / "CLAUDE.md"
+    synced = any(part in str(root.resolve()) for part in ("/Dropbox/", "/Overleaf/"))
+    if claude.is_symlink() or not claude.exists():
+        print(f"[{tag}] CLAUDE.md links to AGENTS.md")
+    elif claude.read_text().strip() != "@AGENTS.md":
+        print(f"[{tag}] WARNING: CLAUDE.md holds its own rules; move them into AGENTS.md and link CLAUDE.md to it")
 
     is_repo = (root / ".git").exists()
     print(f"[{tag}] {'repo exists' if is_repo else 'git init'}; install pre-commit hook (cap {a.max_mb} MB)")
@@ -119,6 +124,11 @@ def main():
     gi.write_text(gi_text)
     for p, t in docs.items():
         p.write_text(t)
+    if not claude.exists() and not claude.is_symlink():
+        if synced:
+            claude.write_text("@AGENTS.md\n")   # Dropbox and Overleaf do not sync symlinks reliably
+        else:
+            claude.symlink_to("AGENTS.md")
     if not is_repo:
         git(root, "init", "-q")
     hook = root / ".git" / "hooks" / "pre-commit"

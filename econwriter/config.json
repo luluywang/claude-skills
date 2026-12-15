@@ -1,0 +1,11 @@
+{
+  "base_model": "thinkingmachines/Inkling-2-Mini:peft:65536:free",
+  "default_model": "listwise_rl_v12",
+  "models": {
+    "listwise_rl_v12": "tinker://010e133e-4832-520a-a704-e681c69176a9:train:0/sampler_weights/econwriter_listwise_rl_v12_disjoint_mini_s20_sampler",
+    "fid_rl_v12": "tinker://bdece66d-bf6d-5732-8bce-f01e65713953:train:0/sampler_weights/econwriter_fid_rl_v12_disjoint_mini_s30_sampler",
+    "sft_v12": "tinker://2e0dc21b-eb85-5a19-a40c-d6b821e111f9:train:0/sampler_weights/econwriter_sft_v12_disjoint_mini_s571_sampler"
+  },
+  "default_n_samples": 4,
+  "default_temperature": 0.7
+}

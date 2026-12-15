@@ -39,7 +39,7 @@ TEMPLATE_DIRS = [
 # Root entries the guide allows besides the template dirs.
 ROOT_KEEP = {
     ".git", ".gitignore", ".claude", "current", "Makefile", "makefile", "README.md", "README",
-    "CLAUDE.md", "AGENTS.md", "PAPERCUTS.md", "TODO.md", "Project.toml", "Manifest.toml",
+    "CLAUDE.md", "AGENTS.md", "DIARY.md", "TODO.md", "Project.toml", "Manifest.toml",
     "environment.yml", "renv.lock", "requirements.txt", "pyproject.toml", ".Rprofile", "dir",
 }
 # Root folders of writing and reading material: outside the guide, but not pipeline files.
