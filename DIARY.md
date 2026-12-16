@@ -97,3 +97,5 @@ Worked poorly:
 Next:
 - The MBP16 and KLC still use copied installs and lack the Codex and Antigravity links.
 - Run one regmonkey eval case to confirm the moved `evals/` paths end to end.
+- MBP16 set up the same way: cloned `main` to `~/Research_Local/skills`, rsynced `referee/`, `reference/` and the `*.api` files from the office Mac, kept its own `revisions/current/`, ran `install.sh`. Codex and agy there both found the sampled skills.
+- The MBP16's `~/.agents/skills` was a June clone with 57 commits off `main`; 55 were in `main` under new hashes, and the other 2 had been undone in its working tree. Moved it and `~/.codex/skills/taskmaster` to `~/skills_backup_20261216`.

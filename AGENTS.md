@@ -70,5 +70,6 @@ Session logs are stored in `claude-logs/` (symlink to `~/Dropbox/claude-logs`). 
 ## Status
 
 - 2026-12-15: Repo moved to `~/Research_Local/skills` (commit 516a177). `econwriter` is now tracked.
-- Next: set up the MBP16 with its own clone of GitHub `main`, and copy over the `referee/` folder and the `*.api` key files, which only Dropbox carried.
+- 2026-12-16: The office Mac and the MBP16 both link `~/.claude/skills/<skill>` to their own `~/Research_Local/skills` clone, and Codex and Antigravity read `~/.claude/skills` on both. The MBP16 clone got `referee/`, `reference/` and the `*.api` files by rsync from the office Mac. Its old `~/.agents/skills` clone (June, 2 commits never pushed and since superseded) and stale `~/.codex/skills/taskmaster` are in `~/skills_backup_20261216` on the MBP16.
+- Next: KLC still has a copied install, synced by rsync from the office Mac.
 
