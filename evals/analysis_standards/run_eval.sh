@@ -11,10 +11,10 @@ set -euo pipefail
 
 SKILL="$1"; CASE="$2"; OUTROOT="${3:-${TMPDIR:-/tmp}/analysis_evals}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-# Cases, generators, and answers come from the repo copy; install.sh never installs evals/,
+# Cases, generators, and answers live in the repo's top-level evals/, outside every skill folder,
 # so the skill under test cannot read the answers. The skill itself runs from ~/.claude/skills.
 REPO="$(cd "$HERE/../.." && pwd)"
-EVALS="$REPO/$SKILL/evals"
+EVALS="$REPO/evals/$SKILL"
 CASES="$EVALS/cases.json"
 # Call the env binary directly: `micromamba run` takes a lock that serializes parallel runs.
 PY="${WORK_ENV:-$HOME/mamba/envs/work}/bin/python"

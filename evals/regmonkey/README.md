@@ -86,15 +86,15 @@ Run `validate.sh` after any change to `generate.py` or to the truth in `cases.js
 ## Run the skill on a case
 
 ```bash
-bash ~/Research_Local/skills/analysis_standards/evals/run_eval.sh regmonkey did_staggered_het
+bash ~/Research_Local/skills/evals/analysis_standards/run_eval.sh regmonkey did_staggered_het
 ```
 
 This generates the data into a fresh folder, runs `/regmonkey` headless on the case's
-prompt, and grades `results.json` with `analysis_standards/evals/grade.py`. A judge session
+prompt, and grades `results.json` with `evals/analysis_standards/grade.py`. A judge session
 then scores the memo against the rubric. Each run is one full Claude session plus one judge
-call, so run the cases one at a time. The skill reads only the installed copy in
-`~/.claude/skills`. `install.sh` never installs `evals/`, so the skill cannot read the
-answers.
+call, so run the cases one at a time. The skill reads only its own folder through
+`~/.claude/skills`. The evals sit in the repo's top-level `evals/`, outside every skill folder,
+so the skill cannot read the answers.
 
 ## What the grade means
 

@@ -9,7 +9,7 @@
 # Usage: ./validate.sh [case_id ...]     (default: all cases)
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GRADER="$HERE/../../analysis_standards/evals/grade.py"
+GRADER="$HERE/../analysis_standards/grade.py"
 ENV="${WORK_ENV:-$HOME/mamba/envs/work}"   # called directly: `micromamba run` takes a lock that serializes parallel runs
 PY="$ENV/bin/python"
 RS="$ENV/bin/Rscript"

@@ -4,7 +4,7 @@ Each case is a synthetic dataset drawn from a known model, a prompt a user would
 the answer a careful structural economist would reach. The skill never sees the true
 model. `cases.json` holds the truth and the grading rules. `install.sh` does not copy
 this folder into `~/.claude/skills/`, so the skill under test cannot read the answers. The shared grader is
-`../../analysis_standards/evals/grade.py`.
+`../analysis_standards/grade.py`.
 
 ## Cases
 
@@ -89,5 +89,5 @@ Expected: every `correct` row scores 1.0, and every `naive` row fails at least o
 To run the skill itself on one case (one headless Claude session plus one judge call):
 
 ```bash
-bash ~/Research_Local/skills/analysis_standards/evals/run_eval.sh structural ddc_beta
+bash ~/Research_Local/skills/evals/analysis_standards/run_eval.sh structural ddc_beta
 ```

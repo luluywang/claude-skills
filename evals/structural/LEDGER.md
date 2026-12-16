@@ -1,6 +1,6 @@
 # /structural eval ledger
 
-Rules: `analysis_standards/evals/HILLCLIMB.md`.
+Rules: `evals/analysis_standards/HILLCLIMB.md`.
 
 ## Run 1 (2026-11-25/26, skill at fda3f46)
 

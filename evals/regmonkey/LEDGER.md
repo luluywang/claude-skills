@@ -1,6 +1,6 @@
 # /regmonkey eval ledger
 
-Rules: `analysis_standards/evals/HILLCLIMB.md`. One entry per diagnosed failure or edit.
+Rules: `evals/analysis_standards/HILLCLIMB.md`. One entry per diagnosed failure or edit.
 
 ## Run 1 (2026-11-25, skill at commit fda3f46, 9 original cases)
 

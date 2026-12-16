@@ -5,7 +5,7 @@ cases. Every rule below protects against tuning a skill to the case list.
 
 ## Splits
 
-Each case in `<skill>/evals/cases.json` has `"split": "train"` or `"split": "holdout"`.
+Each case in `evals/<skill>/cases.json` has `"split": "train"` or `"split": "holdout"`.
 
 - Read transcripts, memos, and grades of **train** cases only.
 - Run **holdout** cases only at a checkpoint (after a batch of edits). Record their scores.
@@ -28,7 +28,7 @@ Each case in `<skill>/evals/cases.json` has `"split": "train"` or `"split": "hol
    rerunning.
 5. **Rerun** the failed cases and at least two cases that passed before (regression check).
    An edit that breaks a passing case is reverted, whatever it fixed.
-6. **Log** the round in `<skill>/evals/LEDGER.md`: date, case, diagnosis, edit (file and
+6. **Log** the round in `evals/<skill>/LEDGER.md`: date, case, diagnosis, edit (file and
    one-line summary), prediction, result. Do not repeat an edit the ledger shows failed.
 
 ## Checkpoints

@@ -28,7 +28,7 @@ OLD_HOOK_COMMANDS=("~/.claude/hooks/export-session.sh" "~/.claude/hooks/log-sync
 safe_copy() {
   local src="$1"
   local dst="$2"
-  if [[ "$(cd "$(dirname "$src")" && pwd)/$(basename "$src")" == "$(cd "$(dirname "$dst")" && pwd)/$(basename "$dst")" ]]; then
+  if [[ "$(cd "$(dirname "$src")" && pwd -P)/$(basename "$src")" == "$(cd "$(dirname "$dst")" && pwd -P)/$(basename "$dst")" ]]; then
     return 0
   fi
   cp "$src" "$dst"

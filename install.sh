@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Install skills and mods to ~/.claude/skills/, then wire the hooks of skills that have them.
-# evals/ folders stay in the repo: they hold true answers the installed skill must not see.
-# Safe to re-run: this is the one update button. ~/.claude/CLAUDE.md is per machine and not managed here.
-# Usage: ./install.sh           (all skills)
+# Link skills and mods into ~/.claude/skills/, then wire the hooks of skills that have them.
+# Each ~/.claude/skills/<skill> is a symlink to this repo's <skill>/, so the repo is the only copy
+# and an edit here is live at once in every harness (Codex and Antigravity read ~/.claude/skills).
+# Eval answers live in the top-level evals/, outside every skill folder, so no skill can read them.
+# Safe to re-run. ~/.claude/CLAUDE.md is per machine and not managed here.
+# Usage: ./install.sh           (all skills; also removes links to skills deleted from the repo)
 #        ./install.sh copyedit  (single skill)
 
 set -euo pipefail
 
-SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 DEST_DIR="$HOME/.claude/skills"
 
-# Skills whose own install.sh registers hooks in settings.json; each is re-run from its
-# installed copy (file copies are then no-ops) and is idempotent.
+# Skills whose own install.sh registers hooks in settings.json; idempotent.
 HOOK_SKILLS=(log_sync overnight)
 
 # Installable = a skill (has SKILL.md) or a mod/plugin (has .claude-plugin/plugin.json).
@@ -31,20 +32,34 @@ if [[ ${#SKILLS[@]} -eq 0 ]]; then
     exit 1
 fi
 
+mkdir -p "$DEST_DIR"
+installed=0
 for skill in "${SKILLS[@]}"; do
     if ! is_installable "$SRC_DIR/$skill"; then
         echo "SKIP  $skill (no SKILL.md or .claude-plugin/plugin.json)"
         continue
     fi
-    mkdir -p "$DEST_DIR/$skill"
-    rsync -a --delete \
-        --exclude='current/' \
-        --exclude='history/' \
-        --exclude='evals/' \
-        --exclude='.DS_Store' \
-        "$SRC_DIR/$skill/" "$DEST_DIR/$skill/"
-    echo "OK    $skill"
+    dest="$DEST_DIR/$skill"
+    # A real folder here is an old copied install: replace it with the link.
+    if [[ -d "$dest" && ! -L "$dest" ]]; then
+        rm -rf "$dest"
+    fi
+    ln -sfn "$SRC_DIR/$skill" "$dest"
+    echo "OK    $skill -> $SRC_DIR/$skill"
+    installed=$((installed + 1))
 done
+
+# Full install: drop links into this repo whose skill no longer exists.
+if [[ $# -eq 0 ]]; then
+    for link in "$DEST_DIR"/*; do
+        [[ -L "$link" ]] || continue
+        target="$(readlink "$link")"
+        if [[ "$target" == "$SRC_DIR/"* && ! -e "$link" ]]; then
+            rm "$link"
+            echo "GONE  $(basename "$link") (deleted from the repo)"
+        fi
+    done
+fi
 
 for skill in "${HOOK_SKILLS[@]}"; do
     if [[ " ${SKILLS[*]} " == *" $skill "* && -f "$DEST_DIR/$skill/install.sh" ]]; then
@@ -53,4 +68,4 @@ for skill in "${HOOK_SKILLS[@]}"; do
     fi
 done
 
-echo "Installed ${#SKILLS[@]} skill(s) to $DEST_DIR"
+echo "Linked $installed skill(s) into $DEST_DIR"

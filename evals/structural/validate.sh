@@ -6,7 +6,7 @@ set -euo pipefail
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GRADE="$HERE/../../analysis_standards/evals/grade.py"
+GRADE="$HERE/../analysis_standards/grade.py"
 OUT="${STRUCT_VALIDATE_OUT:-${TMPDIR:-/tmp}/structural_validate}"
 # Call the env binary directly: `micromamba run` takes a lock that serializes parallel runs.
 PY=("${WORK_ENV:-$HOME/mamba/envs/work}/bin/python")

@@ -81,3 +81,19 @@ Worked on:
 Next:
 - The MBP16 needs its own clone, plus copies of the git-ignored `referee/` folder (2.1 GB) and the `*.api` key files, which only Dropbox carried.
 
+
+## 2026-12-16, office-skills
+Worked on:
+- `install.sh` now makes each `~/.claude/skills/<skill>` a symlink to the repo folder; a full run removes links to deleted skills.
+- Codex reads `~/.agents/skills` (symlink to `~/.claude/skills`); Antigravity reads `~/.gemini/config/skills.json` (entry `~/.claude/skills`). Both listed the skills in a test run.
+- Moved `evals/` out of `analysis_standards`, `regmonkey` and `structural` to top-level `evals/<skill>/`, so the linked skills cannot see the reference answers. Fixed paths in `run_eval.sh`, both `validate.sh` and the READMEs.
+- `econwriter/tinker.api` now holds the Tinker key, copied from `~/Research_Local/EconWriter/.env`.
+Worked well:
+- `codex-logged` and `agy-logged` with "list every skill" prompts verify skill discovery in about a minute.
+Worked poorly:
+- I first linked only `econwriter` into Codex and Antigravity; the user wanted every harness on the whole folder.
+- `log_sync/install.sh` compared paths with `pwd`, which would have copied files onto themselves through the symlink; now `pwd -P`.
+- `codex exec` refuses to run in `/tmp` (not a trusted directory) and waits on stdin unless given `</dev/null`. Its log prints the final answer twice.
+Next:
+- The MBP16 and KLC still use copied installs and lack the Codex and Antigravity links.
+- Run one regmonkey eval case to confirm the moved `evals/` paths end to end.
