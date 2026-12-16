@@ -1,29 +1,32 @@
-# EconWriter Skill
+# EconWriter skill
 
-Self-contained economics paper rewriting and drafting skill powered by the fine-tuned `V12_ListwiseRL` Inkling-2-Mini Tinker model (`100%` Human Verdict on Pangram across the `v12` held-out test suite).
+Rewrites economics prose with the fine-tuned EconWriter v13 model (`econwriter_sft_v13_bracefix_mini`,
+temperature 0.3) and drafts from notes with the older v12 model. Both run on Tinker.
 
-## Setup (One-Time per Machine)
+Test results for v13 at temperature 0.3, from the EconWriter repo (`data/intermediate_data/evaluation/`):
 
-1. **Install the skill** from `~/Research_Local/skills`:
-   ```bash
-   cd ~/Research_Local/skills && ./install.sh econwriter
-   ```
-2. **Create a Python environment outside Dropbox** with `tinker` and `tml-renderers`:
+| Check | Result | Source |
+|---|---|---|
+| Pangram human verdict | 44 of 44 outputs | `v13_bracefix_test/pangram_t03.csv` |
+| Number and citation check | 98.5% of 582 outputs | `v13_bracefix_test/V13_BraceFix_SFT_T03/` |
+| Meaning error confirmed by the judge | 8.6% of outputs | `meaning_judge_pilot_20261215/full582.jsonl` |
+
+## Setup (once per machine)
+
+1. Install: `cd ~/Research_Local/skills && ./install.sh econwriter`
+2. Create a Python environment outside Dropbox, or set `ECONWRITER_PYTHON` to an existing one:
    ```bash
    uv venv ~/econwriter-env
    uv pip install --python ~/econwriter-env/bin/python tinker tml-renderers
    ```
-   *(If you use a different path, export `ECONWRITER_PYTHON=/path/to/python`.)*
-3. **Configure your Tinker API key** (must belong to an org/account with access to the checkpoint URIs in `config.json`):
-   - Either export `TINKER_API_KEY=...`, or
-   - Put the raw key in `~/Research_Local/skills/econwriter/tinker.api` (gitignored via `*.api` in `.gitignore`).
+3. Export `TINKER_API_KEY`, or put the key in `~/Research_Local/skills/econwriter/tinker.api` (git-ignored).
+   The key's account must have access to the checkpoints in `config.json`.
 
 ## Verify
 
 ```bash
-bash ~/.claude/skills/econwriter/scripts/run_econwriter.sh --list-models
-bash ~/.claude/skills/econwriter/scripts/run_econwriter.sh \
-  --mode notes --journal AER --voice coauthored --level paragraph \
-  --input-file <(echo "- Table 1 col. (1): +2.5% effect (Smith, 2020).") \
-  --dry-run
+bash ~/.claude/skills/econwriter/scripts/run_econwriter.sh models
+bash ~/.claude/skills/econwriter/scripts/run_econwriter.sh rewrite paper.tex --lines 40-43 --voice coauthored --dry-run
 ```
+
+Tests: `tests/test_econwriter_skill.py` in the EconWriter repo, run against the installed copy.

@@ -17,6 +17,23 @@ WRITER_SYSTEM_PROMPT = (
     "preserve every empirical/theoretical fact accurately; never invent numbers or citations."
 )
 
+REWRITE_SYSTEM_PROMPT = (
+    "You are an expert co-author editing for a Top-5 Economics or Top-3 Finance journal "
+    "(AER, Econometrica, JPE, QJE, REStud, JF, JFE, RFS). "
+    "Rewrite the draft into crisp, natural, publication-grade economics prose. "
+    "Preserve every number, percentage, standard error, equation, citation, LaTeX command "
+    "(\\cite, \\ref, \\eqref, \\label, math), and economic claim accurately; never invent or alter facts."
+)
+
+_COMMENT_RE = re.compile(r"(?<!\\)%.*$")
+_MATH_RE = re.compile(
+    r"(?<!\\)\$\$?(.+?)(?<!\\)\$\$?|\\\[(.+?)\\\]"
+    r"|\\begin\{((?:equation|align|gather|multline|eqnarray)\*?)\}(.+?)\\end\{\3\}",
+    re.S,
+)
+_KEYED_RE = re.compile(r"\\((?:[A-Za-z]*cite[A-Za-z]*|[A-Za-z]*ref|label|input|url))\*?((?:\[[^\]]*\])*)\{([^{}]*)\}")
+_COMMAND_RE = re.compile(r"\\[A-Za-z]+")
+
 YEAR_CITE_RE = re.compile(r"\b(?:19|20)\d{2}[a-z]?\b")
 _NUMBER_RE = re.compile(
     r"(?<![\dA-Za-z\\_\^\.])[-+\u2212]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[ \t]*%)?"
@@ -151,6 +168,54 @@ def max_tokens_for_prompt(level: str, target_words: int, default_max_tokens: int
         return max(default_max_tokens, 1200)
     tgt_w = max(30, int(target_words or 120))
     return min(max(default_max_tokens, 380), max(160, int(tgt_w * 2.2) + 80))
+
+
+def build_rewrite_user_prompt(draft: str, *, level: str, journal: str, author_voice: str) -> str:
+    """Build the v13 prompt exactly as in EconWriter's code/curriculum/v13_rewrite.py."""
+    voice_hint = "solo author: I/my" if author_voice == "solo" else "co-authored: we/our"
+    return (
+        f"Rewrite this economics {level} in publication-grade {journal} prose ({voice_hint}). "
+        f"Preserve all numbers, math, citations, and LaTeX commands.\n\nDraft:\n{draft}"
+    )
+
+
+def strip_comments(lines: list[str], first_line: int) -> tuple[str, list[dict[str, Any]]]:
+    """Return prose with one line per paragraph, plus every % comment and the words before it."""
+    paragraphs: list[list[str]] = [[]]
+    comments: list[dict[str, Any]] = []
+    for lineno, raw in enumerate(lines, start=first_line):
+        m = _COMMENT_RE.search(raw)
+        active = (raw[: m.start()] if m else raw).strip()
+        if m:
+            before = active or (paragraphs[-1][-1] if paragraphs[-1] else "")
+            comments.append({"line": lineno, "text": m.group(0), "after": " ".join(before.split()[-6:])})
+        if active:
+            paragraphs[-1].append(active)
+        elif not m and paragraphs[-1]:
+            paragraphs.append([])
+    return "\n\n".join(re.sub(r"\s+", " ", " ".join(p)) for p in paragraphs if p), comments
+
+
+def latex_items(text: str) -> Counter[str]:
+    """List the LaTeX a rewrite must keep: citation and reference keys, math, macros and footnotes."""
+    items: Counter[str] = Counter()
+    for m in _MATH_RE.finditer(text):
+        body = re.sub(r"\s+", "", m.group(1) or m.group(2) or m.group(4))
+        if not re.fullmatch(r"[-+]?[\d.,]+(?:\\%)?", body):  # plain numbers are covered by the number check
+            items[f"${body}$"] = 1
+    rest = _MATH_RE.sub(" ", text)
+    for name, opts, keys in _KEYED_RE.findall(rest):
+        kind = "cite" if "cite" in name else name
+        for key in keys.split(","):
+            items[f"\\{kind}{{{key.strip()}}}"] = 1
+        for opt in re.findall(r"\[[^\]]+\]", opts):
+            items[opt] = 1
+    for name in _COMMAND_RE.findall(_KEYED_RE.sub(" ", rest)):
+        items[name] = items[name] + 1 if name == "\\footnote" else 1
+    bare = re.sub(r"\\[{}]", "", text)
+    if bare.count("{") != bare.count("}"):
+        items["unbalanced braces"] = 1
+    return items
 
 
 def get_inkling2_renderer():

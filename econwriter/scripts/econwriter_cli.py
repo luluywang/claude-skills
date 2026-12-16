@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Self-contained Tinker Best-of-N CLI for the /econwriter skill."""
+"""Tinker backend for /econwriter: rewrite prose from a file (v13) or draft from notes (v12)."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,9 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from econwriter_core import (  # noqa: E402
+    REWRITE_SYSTEM_PROMPT,
     WRITER_SYSTEM_PROMPT,
+    build_rewrite_user_prompt,
     check_author_voice_violation,
     check_citation_surname_hallucinations,
     check_dataset_acronym_hallucinations,
@@ -28,11 +31,17 @@ from econwriter_core import (  # noqa: E402
     format_paper_brief,
     format_target_length,
     get_inkling2_renderer,
+    latex_items,
     max_tokens_for_prompt,
     render_completion_input,
     score_fidelity,
     stop_tokens,
+    strip_comments,
 )
+
+JOURNALS = ["AER", "Econometrica", "JPE", "QJE", "REStud", "JF", "JFE", "RFS"]
+NOT_PROSE_RE = re.compile(r"\\(?:(?:sub)*section\b|(?:begin|end)\{(?:document|figure|table|tabular)\*?\})")
+MAX_REWRITE_WORDS = 600  # 95th percentile of the v13 training subsections
 
 
 def load_skill_config() -> dict[str, Any]:
@@ -54,9 +63,7 @@ def _read_dotenv_key(env_path: Path, var_name: str = "TINKER_API_KEY") -> str:
     return ""
 
 
-def resolve_api_key(cli_key: str | None = None) -> str:
-    if cli_key and cli_key.strip():
-        return cli_key.strip()
+def resolve_api_key() -> str:
     if os.environ.get("TINKER_API_KEY", "").strip():
         return os.environ["TINKER_API_KEY"].strip()
     key_file_env = os.environ.get("TINKER_API_KEY_FILE", "").strip()
@@ -74,23 +81,13 @@ def resolve_api_key(cli_key: str | None = None) -> str:
     if env_val:
         return env_val
     raise SystemExit(
-        "No Tinker API key found. Set TINKER_API_KEY, pass --api-key, or put the key in "
+        "No Tinker API key found. Set TINKER_API_KEY or put the key in "
         f"{Path.home() / 'Research_Local' / 'skills' / 'econwriter' / 'tinker.api'}."
     )
 
 
-def resolve_model_uri(model_arg: str | None, cfg: dict[str, Any]) -> tuple[str, str]:
-    name = (model_arg or cfg.get("default_model") or "listwise_rl_v12").strip()
-    if name.startswith("tinker://"):
-        return name, name
-    models = cfg.get("models") or {}
-    if name not in models:
-        raise ValueError(f"Unknown model {name!r}; available: {', '.join(sorted(models))}")
-    return name, str(models[name])
-
-
-def build_chunk_prompt(paper_brief: dict[str, Any], chunk: dict[str, Any]) -> tuple[str, list[str]]:
-    """Build exact v12-style user prompt for one chunk plus any scope warnings."""
+def build_draft_prompt(paper_brief: dict[str, Any], chunk: dict[str, Any]) -> tuple[str, list[str]]:
+    """Build the exact v12 prompt for drafting one chunk from notes, plus any scope warnings."""
     brief_dict = {
         "question": str(paper_brief.get("question") or "").strip(),
         "setting": str(paper_brief.get("setting") or "").strip(),
@@ -117,29 +114,18 @@ def build_chunk_prompt(paper_brief: dict[str, Any], chunk: dict[str, Any]) -> tu
     para_count = int(chunk.get("para_count") or (1 if level == "paragraph" else 2))
     parts.append(f"Target length: {format_target_length(level, target_words, para_count)}")
 
-    mode = str(chunk.get("mode") or "notes").strip().lower()
-    content = str(chunk.get("content") or "").strip()
-    if mode == "copyedit":
-        parts.append(f"Rough draft to tighten and copyedit:\n{content}")
-        parts.append(
-            "Copyedit and tighten this rough draft into publication-grade economics prose. "
-            "Preserve every empirical number, citation, and economic claim accurately; do not invent facts."
-        )
-    else:
-        parts.append(f"Assignment & evidence:\n{content}")
-        synth_cue = (
-            " Motivate each test or step from the Paper Brief's economic question and explain why the result follows "
-            "economically, using only facts supported by the prompt."
-            if level == "subsection"
-            else ""
-        )
-        parts.append(f"Write the {level} in publication-grade economics prose.{synth_cue}")
+    parts.append(f"Assignment & evidence:\n{str(chunk.get('content') or '').strip()}")
+    synth_cue = (
+        " Motivate each test or step from the Paper Brief's economic question and explain why the result follows "
+        "economically, using only facts supported by the prompt."
+        if level == "subsection"
+        else ""
+    )
+    parts.append(f"Write the {level} in publication-grade economics prose.{synth_cue}")
 
     warnings: list[str] = []
     if level == "section" or target_words > 450:
-        warnings.append(
-            "V12_ListwiseRL performs best on L1/L2 chunks (<= 380 words); consider splitting long sections into smaller chunks."
-        )
+        warnings.append("The drafting model works best on chunks of up to 380 words; split this one.")
     return "\n\n".join(parts), warnings
 
 
@@ -147,20 +133,21 @@ def score_candidate(
     *,
     text: str,
     ended_with_eos: bool,
-    ex: dict[str, Any],
-    source_reference: str,
+    prompt_text: str,
+    source: str,
+    level: str,
+    target_words: int,
     author_voice: str,
 ) -> dict[str, Any]:
-    """Score one generated candidate using v12 deterministic fidelity guards."""
+    """Run the number, citation, voice and LaTeX checks on one candidate."""
     clean = (text or "").strip()
-    prompt_text = str(ex["messages"][1]["content"])
-    fid_f1, num_recall, halluc_count, cite_recall = score_fidelity(prompt_text, source_reference, clean)
+    fid_f1, num_recall, halluc_count, cite_recall = score_fidelity(prompt_text, source, clean)
     surname_hallucs = check_citation_surname_hallucinations(prompt_text, clean)
     dataset_hallucs = check_dataset_acronym_hallucinations(prompt_text, clean)
-    voice_viol = check_author_voice_violation(author_voice, clean)
-    target_words = max(1, int(ex.get("target_words") or 130))
+    voice_viol = check_author_voice_violation(author_voice, clean) and not check_author_voice_violation(author_voice, source)
+    want, got = latex_items(source), latex_items(clean)
     tight_pass, reasons = check_eligibility(
-        level=str(ex.get("level") or "paragraph"),
+        level=level,
         target_words=target_words,
         candidate_text=clean,
         ended_with_eos=ended_with_eos,
@@ -187,12 +174,14 @@ def score_candidate(
         "surname_hallucs": surname_hallucs,
         "dataset_hallucs": dataset_hallucs,
         "voice_violation": voice_viol,
-        "repeated_6grams": count_repeated_ngrams(clean, n=6),
+        "latex_lost": sorted((want - got).elements()),
+        "latex_added": sorted((got - want).elements()),
+        "repeated_6grams": max(0, count_repeated_ngrams(clean, n=6) - count_repeated_ngrams(source, n=6)),
     }
 
 
 def rank_candidates(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Sort candidates best-first by fidelity, EOS, non-repetition, recall, and target length fit."""
+    """Sort candidates best-first by fidelity, LaTeX kept, EOS, non-repetition, recall, and length fit."""
     return sorted(
         candidates,
         key=lambda c: (
@@ -201,6 +190,7 @@ def rank_candidates(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
             len(c["surname_hallucs"]) == 0,
             len(c["dataset_hallucs"]) == 0,
             not bool(c["voice_violation"]),
+            -len(c["latex_lost"]) - len(c["latex_added"]),
             bool(c["ended_with_eos"]),
             c["repeated_6grams"] == 0,
             round(float(c["num_recall"]), 4),
@@ -211,209 +201,155 @@ def rank_candidates(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     )
 
 
-def _load_job_from_args(args: argparse.Namespace) -> dict[str, Any]:
-    if args.job_json:
-        raw = sys.stdin.read() if args.job_json == "-" else Path(args.job_json).read_text(encoding="utf-8")
-        return json.loads(raw)
-
-    if not args.input_file:
-        raise ValueError("Provide either --job-json or --input-file.")
-    content = sys.stdin.read() if args.input_file == "-" else Path(args.input_file).read_text(encoding="utf-8")
-    source_ref = Path(args.source_file).read_text(encoding="utf-8") if args.source_file else content
-    return {
-        "paper_brief": {
-            "journal": args.journal,
-            "author_voice": args.voice,
-            "question": args.question,
-            "setting": args.setting,
-            "mechanism": args.mechanism,
-            "section_type": args.section_type,
-        },
-        "chunks": [
-            {
-                "id": "chunk_0",
-                "mode": args.mode,
-                "level": args.level,
-                "section_path": args.section_path,
-                "prev_tail": args.prev_tail,
-                "target_words": args.target_words or max(60, len(content.split())),
-                "para_count": args.para_count or (1 if args.level == "paragraph" else 2),
-                "content": content,
-                "source_reference": source_ref,
-            }
-        ],
-    }
-
-
-def run_job(
-    job: dict[str, Any],
-    *,
-    model_arg: str | None = None,
-    n_samples: int = 4,
-    temperature: float = 0.7,
-    dry_run: bool = False,
-    api_key: str | None = None,
-) -> dict[str, Any]:
-    cfg = load_skill_config()
-    model_name, sampler_uri = resolve_model_uri(model_arg, cfg)
-    base_model = str(cfg["base_model"])
-    paper_brief = job.get("paper_brief") or {}
-    author_voice = str(paper_brief.get("author_voice") or "coauthored").strip().lower()
-    chunks = job.get("chunks") or []
-
+def prepare_rewrite(path: Path, ranges: list[str], journal: str, author_voice: str) -> list[dict[str, Any]]:
+    """Read each line range from the file and build one v13 prompt per range."""
+    lines = path.read_text(encoding="utf-8").splitlines()
     prepared: list[dict[str, Any]] = []
-    for idx, ch in enumerate(chunks):
-        cid = str(ch.get("id") or f"chunk_{idx}")
-        user_prompt, warnings = build_chunk_prompt(paper_brief, ch)
-        level = str(ch.get("level") or "paragraph").strip().lower()
-        target_words = int(ch.get("target_words") or 130)
-        ex = {
-            "example_id": cid,
-            "level": level,
-            "target_words": target_words,
-            "author_voice": author_voice,
-            "messages": [
-                {"role": "system", "content": WRITER_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-        m_toks = max_tokens_for_prompt(level, target_words, 600)
+    for rng in ranges or [f"1-{len(lines)}"]:
+        first, _, last = rng.partition("-")
+        start, end = int(first), int(last or first)
+        if not 1 <= start <= end <= len(lines):
+            raise SystemExit(f"Lines {rng} are outside {path} (1-{len(lines)}).")
+        draft, comments = strip_comments(lines[start - 1 : end], start)
+        words = len(draft.split())
+        if not words:
+            raise SystemExit(f"Lines {rng} hold no prose.")
+        if found := NOT_PROSE_RE.search(draft):
+            raise SystemExit(f"Lines {rng} contain {found.group(0)}; choose ranges without headings, figures or tables.")
+        level = "subsection" if "\n\n" in draft else "paragraph"
         prepared.append(
             {
-                "id": cid,
-                "ex": ex,
-                "user_prompt": user_prompt,
-                "warnings": warnings,
-                "max_tokens": m_toks,
-                "source_reference": str(ch.get("source_reference") or ch.get("content") or "").strip(),
+                "id": f"lines {rng}",
+                "system": REWRITE_SYSTEM_PROMPT,
+                "user": build_rewrite_user_prompt(draft, level=level, journal=journal, author_voice=author_voice),
+                "source": draft,
+                "level": level,
+                "target_words": words,
+                "max_tokens": max(600, len(draft) // 2),
+                "comments": comments,
+                "warnings": [f"{words} words; split chunks over {MAX_REWRITE_WORDS}."] if words > MAX_REWRITE_WORDS else [],
             }
         )
+    return prepared
 
-    if dry_run:
-        return {
-            "model": model_name,
-            "sampler_uri": sampler_uri,
-            "dry_run": True,
-            "n_samples": n_samples,
-            "temperature": temperature,
-            "results": [
-                {
-                    "id": p["id"],
-                    "max_tokens": p["max_tokens"],
-                    "user_prompt": p["user_prompt"],
-                    "warnings": p["warnings"],
-                }
-                for p in prepared
-            ],
-        }
 
-    os.environ["TINKER_API_KEY"] = resolve_api_key(api_key)
+def prepare_draft(job: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build one v12 prompt per chunk of notes."""
+    brief = job.get("paper_brief") or {}
+    prepared: list[dict[str, Any]] = []
+    for idx, ch in enumerate(job["chunks"]):
+        user, warnings = build_draft_prompt(brief, ch)
+        level = str(ch.get("level") or "paragraph").strip().lower()
+        target_words = int(ch.get("target_words") or 130)
+        prepared.append(
+            {
+                "id": str(ch.get("id") or f"chunk_{idx}"),
+                "system": WRITER_SYSTEM_PROMPT,
+                "user": user,
+                "source": str(ch["content"]).strip(),
+                "level": level,
+                "target_words": target_words,
+                "max_tokens": max_tokens_for_prompt(level, target_words, 600),
+                "comments": [],
+                "warnings": warnings,
+            }
+        )
+    return prepared
+
+
+def sample(prepared: list[dict[str, Any]], mode_cfg: dict[str, Any], cfg: dict[str, Any], author_voice: str) -> None:
+    """Sample candidates for every prepared chunk and attach them, ranked best first."""
+    os.environ["TINKER_API_KEY"] = resolve_api_key()
     import tinker
     from tinker import types
 
     renderer = get_inkling2_renderer()
     stop_list = stop_tokens(renderer)
-    stop_set = set(stop_list)
-    sc = tinker.ServiceClient()
-    samp_client = sc.create_sampling_client(model_path=sampler_uri)
-
-    futs = [
-        (
-            p,
-            samp_client.sample(
-                prompt=render_completion_input(renderer, p["ex"]["messages"], base_model),
-                num_samples=n_samples,
-                sampling_params=types.SamplingParams(
-                    max_tokens=p["max_tokens"],
-                    temperature=temperature,
-                    stop=stop_list,
-                ),
+    client = tinker.ServiceClient().create_sampling_client(model_path=mode_cfg["sampler"]).result()
+    futures = [
+        client.sample(
+            prompt=render_completion_input(
+                renderer,
+                [{"role": "system", "content": p["system"]}, {"role": "user", "content": p["user"]}],
+                cfg["base_model"],
+            ),
+            num_samples=cfg["n_samples"],
+            sampling_params=types.SamplingParams(
+                max_tokens=p["max_tokens"], temperature=mode_cfg["temperature"], stop=stop_list
             ),
         )
         for p in prepared
     ]
-
-    results: list[dict[str, Any]] = []
-    for p, fut in futs:
-        res = fut.result()
-        scored_cands: list[dict[str, Any]] = []
-        for seq in res.sequences or []:
-            c_toks = list(seq.tokens)
-            txt = extract_inkling_assistant_text(renderer.tokenizer.decode(c_toks), preserve_paragraphs=True)
-            ended_with_eos = bool(c_toks) and ((c_toks[-1] in stop_set) or (len(c_toks) < p["max_tokens"]))
-            scored_cands.append(
+    for p, fut in zip(prepared, futures):
+        candidates = []
+        for seq in fut.result().sequences:
+            toks = list(seq.tokens)
+            candidates.append(
                 score_candidate(
-                    text=txt,
-                    ended_with_eos=ended_with_eos,
-                    ex=p["ex"],
-                    source_reference=p["source_reference"],
+                    text=extract_inkling_assistant_text(renderer.tokenizer.decode(toks)),
+                    ended_with_eos=bool(toks) and (toks[-1] in stop_list or len(toks) < p["max_tokens"]),
+                    prompt_text=p["user"],
+                    source=p["source"],
+                    level=p["level"],
+                    target_words=p["target_words"],
                     author_voice=author_voice,
                 )
             )
-        ranked = rank_candidates(scored_cands)
-        results.append(
-            {
-                "id": p["id"],
-                "best": ranked[0] if ranked else None,
-                "candidates": ranked,
-                "warnings": p["warnings"],
-            }
-        )
+        p["candidates"] = rank_candidates(candidates)
 
-    return {
-        "model": model_name,
-        "sampler_uri": sampler_uri,
-        "dry_run": False,
-        "n_samples": n_samples,
-        "temperature": temperature,
-        "results": results,
-    }
+
+def render_text(prepared: list[dict[str, Any]]) -> str:
+    """Show every chunk as plain text, so LaTeX backslashes are never JSON-escaped."""
+    out: list[str] = []
+    for p in prepared:
+        out.append(f"##### {p['id']} ({p['level']}, {p['target_words']} words)")
+        out += [f"WARNING: {w}" for w in p["warnings"]]
+        out += [f"COMMENT line {c['line']}, after \"{c['after']}\": {c['text']}" for c in p["comments"]]
+        if "candidates" not in p:
+            out.append(f"--- PROMPT\n{p['user']}")
+            continue
+        out.append(f"--- SOURCE\n{p['source']}")
+        for i, c in enumerate(p["candidates"], start=1):
+            checks = [f"fails: {', '.join(c['tight_fail_reasons'])}"] if c["tight_fail_reasons"] else ["passes checks"]
+            checks += [f"{k.replace('_', ' ')}: {' '.join(c[k])}" for k in ("latex_lost", "latex_added") if c[k]]
+            if c["repeated_6grams"]:
+                checks.append(f"repeated phrases: {c['repeated_6grams']}")
+            out.append(f"--- CANDIDATE {i} ({c['words']} words; {'; '.join(checks)})\n{c['text']}")
+    return "\n".join(out)
 
 
 def main() -> None:
     cfg = load_skill_config()
-    ap = argparse.ArgumentParser(description="EconWriter Tinker Best-of-N CLI")
-    ap.add_argument("--list-models", action="store_true", help="List configured model checkpoints and exit")
-    ap.add_argument("--job-json", help="Batch job JSON path (or '-' for stdin)")
-    ap.add_argument("--mode", choices=["notes", "copyedit"], default="notes")
-    ap.add_argument("--journal", default="AER")
-    ap.add_argument("--voice", choices=["solo", "coauthored", "neutral"], default="coauthored")
-    ap.add_argument("--level", choices=["paragraph", "subsection", "section"], default="paragraph")
-    ap.add_argument("--section-path", default="")
-    ap.add_argument("--question", default="")
-    ap.add_argument("--setting", default="")
-    ap.add_argument("--mechanism", default="")
-    ap.add_argument("--section-type", default="results")
-    ap.add_argument("--prev-tail", default="")
-    ap.add_argument("--target-words", type=int, default=0)
-    ap.add_argument("--para-count", type=int, default=0)
-    ap.add_argument("--input-file", help="Input text file (or '-' for stdin) for single-chunk mode")
-    ap.add_argument("--source-file", help="Optional original source text for fidelity checking")
-    ap.add_argument("--model", default=cfg.get("default_model", "listwise_rl_v12"))
-    ap.add_argument("--n", type=int, default=int(cfg.get("default_n_samples", 4)))
-    ap.add_argument("--temperature", type=float, default=float(cfg.get("default_temperature", 0.7)))
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--api-key", help="Tinker API key (overrides env and tinker.api)")
-    ap.add_argument("--out-json", help="Optional path to write JSON output")
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="mode", required=True)
+    rw = sub.add_parser("rewrite", help="Rewrite prose from a .tex, .md or .txt file")
+    rw.add_argument("file", type=Path)
+    rw.add_argument("--lines", nargs="+", default=[], help="Line ranges, one chunk each, e.g. 40-43 45-52 (default: whole file)")
+    rw.add_argument("--journal", choices=JOURNALS, default="AER")
+    rw.add_argument("--voice", choices=["solo", "coauthored"], required=True)
+    dr = sub.add_parser("draft", help="Draft prose from notes")
+    dr.add_argument("job_json", type=Path)
+    for cmd in (rw, dr):
+        cmd.add_argument("--dry-run", action="store_true", help="Print the prompts without calling Tinker")
+        cmd.add_argument("--out-json", type=Path, help="Also save prompts, candidates and checks as JSON")
+    sub.add_parser("models", help="Print the model and temperature behind each command")
     args = ap.parse_args()
 
-    if args.list_models:
-        print(json.dumps({"default_model": cfg.get("default_model"), "models": cfg.get("models")}, indent=2))
+    if args.mode == "models":
+        print(json.dumps(cfg, indent=2))
         return
-
-    job = _load_job_from_args(args)
-    out = run_job(
-        job,
-        model_arg=args.model,
-        n_samples=args.n,
-        temperature=args.temperature,
-        dry_run=args.dry_run,
-        api_key=args.api_key,
-    )
-    rendered = json.dumps(out, indent=2, ensure_ascii=False)
+    if args.mode == "rewrite":
+        voice = args.voice
+        prepared = prepare_rewrite(args.file, args.lines, args.journal, voice)
+    else:
+        job = json.loads(args.job_json.read_text(encoding="utf-8"))
+        voice = str((job.get("paper_brief") or {}).get("author_voice") or "coauthored").strip().lower()
+        prepared = prepare_draft(job)
+    if not args.dry_run:
+        sample(prepared, cfg[args.mode], cfg, voice)
     if args.out_json:
-        Path(args.out_json).write_text(rendered + "\n", encoding="utf-8")
-    print(rendered)
+        args.out_json.write_text(json.dumps(prepared, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(render_text(prepared))
 
 
 if __name__ == "__main__":

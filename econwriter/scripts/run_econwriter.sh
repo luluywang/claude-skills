@@ -12,7 +12,7 @@ has_tinker() {
 NEEDS_TINKER=1
 for arg in "$@"; do
     case "$arg" in
-        --dry-run|--list-models|--help|-h)
+        --dry-run|models|--help|-h)
             NEEDS_TINKER=0
             ;;
     esac
